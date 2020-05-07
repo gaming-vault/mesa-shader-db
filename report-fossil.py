@@ -646,10 +646,8 @@ def print_affected_shaders(names: typing.Set[str], before: typing.Dict[str, Resu
 def print_affected_apps(apps: typing.Dict[str, Report]):
     affected: typing.Set[str] = set()
     for name, app in apps.items():
-        for diff in app.get_diffs():
-            if diff.old != diff.new:
-                affected.add(name)
-                break
+        if app.num_affected_shaders:
+            affected.add(name)
 
     for app_name in sorted(affected):
         print(' {}'.format(app_name))
