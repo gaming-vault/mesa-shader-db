@@ -1,6 +1,9 @@
 // added layout for both ocol0 + ocol1 to force use of GL_ARB_blend_func_extended
 [require]
 GLSL >= 1.30
+GL_ARB_explicit_attrib_location
+GL_ARB_uniform_buffer_object
+GL_ARB_shading_language_420pack
 
 [fragment shader]
 #version 130

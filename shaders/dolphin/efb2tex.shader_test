@@ -1,5 +1,7 @@
 [require]
 GLSL >= 1.30
+GL_ARB_uniform_buffer_object
+GL_ARB_shading_language_420pack
 
 [vertex shader]
 #version 130

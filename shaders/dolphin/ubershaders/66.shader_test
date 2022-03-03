@@ -1,5 +1,8 @@
 [require]
 GLSL >= 4.00
+GL_ARB_shading_language_420pack
+GL_ARB_shader_storage_buffer_object
+GL_ARB_shader_image_load_store
 
 [vertex shader]
 #version 400
