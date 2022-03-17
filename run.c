@@ -489,8 +489,10 @@ main(int argc, char **argv)
     setenv("allow_glsl_compat_shaders", "true", 1);
     setenv("shader_precompile", "true", 1);
 
-    if (!generate_prog_bin)
+    if (!generate_prog_bin) {
+        setenv("MESA_SHADER_CACHE_DISABLE", "true", 1);
         setenv("MESA_GLSL_CACHE_DISABLE", "true", 1);
+    }
 
     setenv("GALLIUM_THREAD", "0", 1);
     addenv("ST_DEBUG", "precompile");
