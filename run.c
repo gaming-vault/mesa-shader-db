@@ -174,7 +174,8 @@ get_shaders(const struct context_info *core, const struct context_info *compat,
                     shader_name, (int)(newline - extension_text), extension_text);
             return NULL;
         }
-        if (memcmp(extension_text, sso_req, strlen(sso_req)) == 0) {
+
+        if (memcmp(newline, sso_req, strlen(sso_req)) == 0) {
             *use_separate_shader_objects = true;
         }
     }
