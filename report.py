@@ -68,8 +68,7 @@ def get_results(filename, args):
                     continue
                 else:
                     name = stat_split_spaces[1]
-
-                val = stat_split_spaces[0]
+                    val = stat_split_spaces[0]
 
             if name == "inst":
                 name = "instructions"
