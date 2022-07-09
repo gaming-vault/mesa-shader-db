@@ -153,6 +153,7 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
+shaders/godot3.4/*
 shaders/unity/*
 
 Copyright © 2014 Unity Technologies
