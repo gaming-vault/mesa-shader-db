@@ -29,7 +29,7 @@ Some libraries are required when building. See section "Dependencies" below.
 To build the binary, do:
 make
 
-## i965 Usage
+## i965/iris Usage
 
 ### Running shaders
 
@@ -38,6 +38,10 @@ make
 ### To run just a subset:
 
     $ ./run shaders/supertuxkart 2> err | tee new-run
+
+## Running for another platform, use intel_stub_gpu (from Mesa repository) :
+
+    $ intel_stub_gpu -p icl ./run shaders 2> err | tee new-run
 
 Make sure to check the contents of 'err' after your run.
 
