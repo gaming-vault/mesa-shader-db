@@ -597,6 +597,11 @@ main(int argc, char **argv)
         }
     }
 
+    char *version = (char *)glGetString(GL_VERSION);
+    fprintf(stderr, "GL_VERSION: %s\n", version);
+    char *renderer = (char *)glGetString(GL_RENDERER);
+    fprintf(stderr, "GL_RENDERER: %s\n", renderer);
+
     EGLContext core_ctx = create_context(egl_dpy, cfg, TYPE_CORE);
 
     if (core_ctx != EGL_NO_CONTEXT &&
