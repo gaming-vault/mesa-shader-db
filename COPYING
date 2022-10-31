@@ -40,6 +40,7 @@ tests/glslparsertest/glsl2/norsetto-*
  * GNU General Public License for more details.
  */
 
+shaders/blender/*
 shaders/dolphin/*
 shaders/nexuiz/
 shaders/xreal-*

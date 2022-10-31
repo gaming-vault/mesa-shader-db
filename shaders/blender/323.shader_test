@@ -1,0 +1,2043 @@
+[require]
+GLSL >= 4.30
+
+[vertex shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_VERTEX_SHADER
+#define V3D_SHADING_TEXTURE_COLOR 
+#define UNIFORM_RESOURCE_ID 
+#define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id) 
+#define V3D_LIGHTING_FLAT 
+#define USE_GPU_SHADER_CREATE_INFO
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. All rights reserved. */
+
+/** \file
+ * \ingroup gpu
+ *
+ * Glue definition to make shared declaration of struct & functions work in both C / C++ and GLSL.
+ * We use the same vector and matrix types as Blender C++. Some math functions are defined to use
+ * the float version to match the GLSL syntax.
+ * This file can be used for C & C++ code and the syntax used should follow the same rules.
+ * Some preprocessing is done by the GPU back-end to make it GLSL compatible.
+ *
+ * IMPORTANT:
+ * - Always use `u` suffix for enum values. GLSL do not support implicit cast.
+ * - Define all values. This is in order to simplify custom pre-processor code.
+ * - (C++ only) Always use `uint32_t` as underlying type (`enum eMyEnum : uint32_t`).
+ * - (C only) do NOT use the enum type inside UBO/SSBO structs and use `uint` instead.
+ * - Use float suffix by default for float literals to avoid double promotion in C++.
+ * - Pack one float or int after a vec3/ivec3 to fulfill alignment rules.
+ *
+ * NOTE: Due to alignment restriction and buggy drivers, do not try to use mat3 inside structs.
+ * NOTE: (UBO only) Do not use arrays of float. They are padded to arrays of vec4 and are not worth
+ * it. This does not apply to SSBO.
+ *
+ * IMPORTANT: Do not forget to align mat4, vec3 and vec4 to 16 bytes, and vec2 to 8 bytes.
+ *
+ * NOTE: You can use bool type using bool1 a int boolean type matching the GLSL type.
+ */
+
+#ifdef GPU_SHADER
+#  define BLI_STATIC_ASSERT_ALIGN(type_, align_)
+#  define BLI_STATIC_ASSERT_SIZE(type_, size_)
+#  define static
+#  define inline
+#  define cosf cos
+#  define sinf sin
+#  define tanf tan
+#  define acosf acos
+#  define asinf asin
+#  define atanf atan
+#  define floorf floor
+#  define ceilf ceil
+#  define sqrtf sqrt
+#  define expf exp
+
+#  define float2 vec2
+#  define float3 vec3
+#  define float4 vec4
+#  define float4x4 mat4
+#  define int2 ivec2
+#  define int3 ivec3
+#  define int4 ivec4
+#  define uint2 uvec2
+#  define uint3 uvec3
+#  define uint4 uvec4
+#  define bool1 bool
+#  define bool2 bvec2
+#  define bool3 bvec3
+#  define bool4 bvec4
+
+#else /* C / C++ */
+#  pragma once
+
+#  include  BLI_assert.h 
+
+#  ifdef __cplusplus
+#    include  BLI_float4x4.hh 
+#    include  BLI_math_vec_types.hh 
+using blender::float2;
+using blender::float3;
+using blender::float4;
+using blender::float4x4;
+using blender::int2;
+using blender::int3;
+using blender::int4;
+using blender::uint2;
+using blender::uint3;
+using blender::uint4;
+using bool1 = int;
+using bool2 = blender::int2;
+using bool3 = blender::int3;
+using bool4 = blender::int4;
+
+#  else /* C */
+typedef float float2[2];
+typedef float float3[3];
+typedef float float4[4];
+typedef float float4x4[4][4];
+typedef int int2[2];
+typedef int int3[2];
+typedef int int4[4];
+typedef uint uint2[2];
+typedef uint uint3[3];
+typedef uint uint4[4];
+typedef int bool1;
+typedef int bool2[2];
+typedef int bool3[2];
+typedef int bool4[4];
+#  endif
+
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader.h 
+#  include  GPU_shader_shared_utils.h 
+
+typedef struct ViewInfos ViewInfos;
+typedef struct ObjectMatrices ObjectMatrices;
+typedef struct ObjectInfos ObjectInfos;
+typedef struct VolumeInfos VolumeInfos;
+typedef struct CurvesInfos CurvesInfos;
+#endif
+
+#define DRW_SHADER_SHARED_H
+
+#define DRW_RESOURCE_CHUNK_LEN 512
+
+/* Define the maximum number of grid we allow in a volume UBO. */
+#define DRW_GRID_PER_VOLUME_MAX 16
+
+/* Define the maximum number of attribute we allow in a curves UBO.
+ * This should be kept in sync with `GPU_ATTR_MAX` */
+#define DRW_ATTRIBUTE_PER_CURVES_MAX 15
+
+struct ViewInfos {
+  /* View matrices */
+  float4x4 persmat;
+  float4x4 persinv;
+  float4x4 viewmat;
+  float4x4 viewinv;
+  float4x4 winmat;
+  float4x4 wininv;
+
+  float4 clip_planes[6];
+  float4 viewvecs[2];
+  /* Should not be here. Not view dependent (only main view). */
+  float4 viewcamtexcofac;
+
+  float2 viewport_size;
+  float2 viewport_size_inverse;
+
+  /** Frustum culling data. */
+  /** NOTE: vec3 arrays are padded to vec4. */
+  float4 frustum_corners[8];
+  float4 frustum_planes[6];
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+/* Do not override old definitions if the shader uses this header but not shader info. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(@fclem): Mass rename. */
+#  define ViewProjectionMatrix drw_view.persmat
+#  define ViewProjectionMatrixInverse drw_view.persinv
+#  define ViewMatrix drw_view.viewmat
+#  define ViewMatrixInverse drw_view.viewinv
+#  define ProjectionMatrix drw_view.winmat
+#  define ProjectionMatrixInverse drw_view.wininv
+#  define clipPlanes drw_view.clip_planes
+#  define ViewVecs drw_view.viewvecs
+#  define CameraTexCoFactors drw_view.viewcamtexcofac
+#endif
+
+struct ObjectMatrices {
+  float4x4 drw_modelMatrix;
+  float4x4 drw_modelMatrixInverse;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct ObjectInfos {
+  float4 drw_OrcoTexCoFactors[2];
+  float4 drw_ObjectColor;
+  float4 drw_Infos;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct VolumeInfos {
+  /* Object to grid-space. */
+  float4x4 grids_xform[DRW_GRID_PER_VOLUME_MAX];
+  /* NOTE: vec4 for alignment. Only float3 needed. */
+  float4 color_mul;
+  float density_scale;
+  float temperature_mul;
+  float temperature_bias;
+  float _pad;
+};
+BLI_STATIC_ASSERT_ALIGN(VolumeInfos, 16)
+
+struct CurvesInfos {
+  /* Per attribute scope, follows loading order.
+   * NOTE: uint as bool in GLSL is 4 bytes.
+   * NOTE: GLSL pad arrays of scalar to 16 bytes (std140). */
+  uint4 is_point_attribute[DRW_ATTRIBUTE_PER_CURVES_MAX];
+};
+BLI_STATIC_ASSERT_ALIGN(CurvesInfos, 16)
+
+#define OrcoTexCoFactors (drw_infos[resource_id].drw_OrcoTexCoFactors)
+#define ObjectInfo (drw_infos[resource_id].drw_Infos)
+#define ObjectColor (drw_infos[resource_id].drw_ObjectColor)
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+#endif
+
+#define WORKBENCH_SHADER_SHARED_H
+
+struct LightData {
+  float4 direction;
+  float4 specular_color;
+  float4 diffuse_color_wrap; /* rgb: diffuse col a: wrapped lighting factor */
+};
+
+struct WorldData {
+  float4 viewport_size;
+  float4 object_outline_color;
+  float4 shadow_direction_vs;
+  float shadow_focus;
+  float shadow_shift;
+  float shadow_mul;
+  float shadow_add;
+  /* - 16 bytes alignment - */
+  LightData lights[4];
+  float4 ambient_color;
+
+  int cavity_sample_start;
+  int cavity_sample_end;
+  float cavity_sample_count_inv;
+  float cavity_jitter_scale;
+
+  float cavity_valley_factor;
+  float cavity_ridge_factor;
+  float cavity_attenuation;
+  float cavity_distance;
+
+  float curvature_ridge;
+  float curvature_valley;
+  float ui_scale;
+  float _pad0;
+
+  int matcap_orientation;
+  bool use_specular;
+  int _pad1;
+  int _pad2;
+};
+
+#define viewport_size_inv viewport_size.zw
+
+/* Pass Resources. */
+layout(binding = 0, std140) uniform drw_view { ViewInfos _drw_view; };
+layout(binding = 4, std140) uniform world_data { WorldData _world_data; };
+layout(binding = 5, std140) uniform materials_data { vec4 _materials_data[4096]; };
+#define drw_view (_drw_view)
+#define world_data (_world_data)
+#define materials_data (_materials_data)
+
+/* Batch Resources. */
+layout(binding = 2) uniform sampler2D imageTexture;
+
+/* Push Constants. */
+uniform bool imagePremult;
+uniform float imageTransparencyCutoff;
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+uniform int drw_ResourceID;
+uniform int drw_resourceChunk;
+uniform bool forceShadowing;
+uniform int materialIndex;
+uniform bool useMatcap;
+
+
+/* Inputs. */
+layout(location = 0) in vec4 pos;
+layout(location = 1) in vec3 pos_inst;
+layout(location = 2) in vec3 nor;
+
+/* Interfaces. */
+out workbench_material_iface{
+  smooth vec3 normal_interp;
+  smooth vec3 color_interp;
+  smooth float alpha_interp;
+  smooth vec2 uv_interp;
+  flat int object_id;
+  flat float _roughness;
+  flat float metallic;
+};
+
+
+/* WORKAROUND: to guard against double include in EEVEE. */
+#ifndef COMMON_VIEW_LIB_GLSL
+#define COMMON_VIEW_LIB_GLSL
+
+/* Temporary until we fully make the switch. */
+#if !defined(USE_GPU_SHADER_CREATE_INFO)
+
+#  define DRW_RESOURCE_CHUNK_LEN 512
+
+/* keep in sync with DRWManager.view_data */
+layout(std140) uniform viewBlock
+{
+  /* Same order as DRWViewportMatrixType */
+  mat4 ViewProjectionMatrix;
+  mat4 ViewProjectionMatrixInverse;
+  mat4 ViewMatrix;
+  mat4 ViewMatrixInverse;
+  mat4 ProjectionMatrix;
+  mat4 ProjectionMatrixInverse;
+
+  vec4 clipPlanes[6];
+
+  /* View frustum corners [NDC(-1.0, -1.0, -1.0) & NDC(1.0, 1.0, 1.0)].
+   * Fourth components are near and far values. */
+  vec4 ViewVecs[2];
+
+  /* TODO: move it elsewhere. */
+  vec4 CameraTexCoFactors;
+};
+
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef USE_GPU_SHADER_CREATE_INFO
+#  ifndef DRW_RESOURCE_CHUNK_LEN
+#    error Missing draw_view additional create info on shader create info
+#  endif
+#endif
+
+#define ViewNear (ViewVecs[0].w)
+#define ViewFar (ViewVecs[1].w)
+
+#define cameraForward ViewMatrixInverse[2].xyz
+#define cameraPos ViewMatrixInverse[3].xyz
+vec3 cameraVec(vec3 P)
+{
+  return ((ProjectionMatrix[3][3] == 0.0) ? normalize(cameraPos - P) : cameraForward);
+}
+#define viewCameraVec(vP) ((ProjectionMatrix[3][3] == 0.0) ? normalize(-vP) : vec3(0.0, 0.0, 1.0))
+
+#ifdef world_clip_planes_calc_clip_distance
+#  undef world_clip_planes_calc_clip_distance
+#  define world_clip_planes_calc_clip_distance(p) \
+    _world_clip_planes_calc_clip_distance(p, clipPlanes)
+#endif
+
+#ifdef COMMON_GLOBALS_LIB
+/* TODO move to overlay engine. */
+float mul_project_m4_v3_zfac(in vec3 co)
+{
+  return pixelFac * ((ViewProjectionMatrix[0][3] * co.x) + (ViewProjectionMatrix[1][3] * co.y) +
+                     (ViewProjectionMatrix[2][3] * co.z) + ViewProjectionMatrix[3][3]);
+}
+#endif
+
+/* Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+mat4 extract_matrix_packed_data(mat4 mat, out vec4 dataA, out vec4 dataB)
+{
+  const float div = 1.0 / 255.0;
+  int a = int(mat[0][3]);
+  int b = int(mat[1][3]);
+  int c = int(mat[2][3]);
+  int d = int(mat[3][3]);
+  dataA = vec4(a & 0xFF, a >> 8, b & 0xFF, b >> 8) * div;
+  dataB = vec4(c & 0xFF, c >> 8, d & 0xFF, d >> 8) * div;
+  mat[0][3] = mat[1][3] = mat[2][3] = 0.0;
+  mat[3][3] = 1.0;
+  return mat;
+}
+
+/* Same here, Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+/* edge_start and edge_pos needs to be in the range [0..sizeViewport]. */
+vec4 pack_line_data(vec2 frag_co, vec2 edge_start, vec2 edge_pos)
+{
+  vec2 edge = edge_start - edge_pos;
+  float len = length(edge);
+  if (len > 0.0) {
+    edge /= len;
+    vec2 perp = vec2(-edge.y, edge.x);
+    float dist = dot(perp, frag_co - edge_start);
+    /* Add 0.1 to diffenrentiate with cleared pixels. */
+    return vec4(perp * 0.5 + 0.5, dist * 0.25 + 0.5 + 0.1, 1.0);
+  }
+  else {
+    /* Default line if the origin is perfectly aligned with a pixel. */
+    return vec4(1.0, 0.0, 0.5 + 0.1, 1.0);
+  }
+}
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+uniform int drw_resourceChunk;
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef GPU_VERTEX_SHADER
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+
+/* clang-format off */
+#    if defined(IN_PLACE_INSTANCES) || defined(INSTANCED_ATTR) || defined(DRW_LEGACY_MODEL_MATRIX) || defined(GPU_DEPRECATED_AMD_DRIVER)
+/* clang-format on */
+/* When drawing instances of an object at the same position. */
+#      define instanceId 0
+#    else
+#      define instanceId gl_InstanceID
+#    endif
+
+#    if defined(UNIFORM_RESOURCE_ID)
+/* This is in the case we want to do a special instance drawcall for one object but still want to
+ * have the right resourceId and all the correct ubo datas. */
+uniform int drw_ResourceID;
+#      define resource_id drw_ResourceID
+#    else
+#      define resource_id (gpu_BaseInstance + instanceId)
+#    endif
+
+/* Use this to declare and pass the value if
+ * the fragment shader uses the resource_id. */
+#    if defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    elif defined(USE_GEOMETRY_SHADER)
+#      define RESOURCE_ID_VARYING flat out int resourceIDGeom;
+#      define PASS_RESOURCE_ID resourceIDGeom = resource_id;
+#    else
+#      define RESOURCE_ID_VARYING flat out int resourceIDFrag;
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    endif
+
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif /* GPU_VERTEX_SHADER */
+
+/* Temporary until we fully make the switch. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(fclem): Rename PASS_RESOURCE_ID to DRW_RESOURCE_ID_VARYING_SET */
+#  if defined(UNIFORM_RESOURCE_ID)
+#    define resource_id drw_ResourceID
+#    define PASS_RESOURCE_ID
+
+#  elif defined(GPU_VERTEX_SHADER)
+#    define resource_id gpu_InstanceIndex
+#    define PASS_RESOURCE_ID drw_ResourceID_iface.resource_index = resource_id;
+
+#  elif defined(GPU_GEOMETRY_SHADER)
+#    define resource_id drw_ResourceID_iface_in[0].index
+#    define PASS_RESOURCE_ID drw_ResourceID_iface_out.resource_index = resource_id;
+
+#  elif defined(GPU_FRAGMENT_SHADER)
+#    define resource_id drw_ResourceID_iface.resource_index
+#  endif
+
+/* TODO(fclem): Remove. */
+#  define RESOURCE_ID_VARYING
+
+#else
+/* If used in a fragment / geometry shader, we pass
+ * resource_id as varying. */
+#  ifdef GPU_GEOMETRY_SHADER
+/* TODO(fclem): Remove. This is getting ridiculous. */
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING \
+        flat out int resourceIDFrag; \
+        flat in int resourceIDGeom[];
+#    else
+#      define RESOURCE_ID_VARYING
+#    endif
+
+#    define resource_id resourceIDGeom
+#    define PASS_RESOURCE_ID resourceIDFrag = resource_id[0];
+#  endif
+
+#  if defined(GPU_FRAGMENT_SHADER)
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+flat in int resourceIDFrag;
+#    endif
+#    define resource_id resourceIDFrag
+#  endif
+#endif
+
+/* Breaking this across multiple lines causes issues for some older GLSL compilers. */
+/* clang-format off */
+#if !defined(GPU_INTEL) && !defined(GPU_DEPRECATED_AMD_DRIVER) && (!defined(OS_MAC) || defined(GPU_METAL)) && !defined(INSTANCED_ATTR) && !defined(DRW_LEGACY_MODEL_MATRIX)
+/* clang-format on */
+
+/* Temporary until we fully make the switch. */
+#  ifndef DRW_SHADER_SHARED_H
+
+struct ObjectMatrices {
+  mat4 drw_modelMatrix;
+  mat4 drw_modelMatrixInverse;
+};
+#  endif /* DRW_SHADER_SHARED_H */
+
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+layout(std140) uniform modelBlock
+{
+  ObjectMatrices drw_matrices[DRW_RESOURCE_CHUNK_LEN];
+};
+
+#    define ModelMatrix (drw_matrices[resource_id].drw_modelMatrix)
+#    define ModelMatrixInverse (drw_matrices[resource_id].drw_modelMatrixInverse)
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#else /* GPU_INTEL */
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+/* Intel GPU seems to suffer performance impact when the model matrix is in UBO storage.
+ * So for now we just force using the legacy path. */
+/* Note that this is also a workaround of a problem on osx (amd or nvidia)
+ * and older amd driver on windows. */
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+#  define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id)
+#endif
+
+/** Transform shortcuts. */
+/* Rule of thumb: Try to reuse world positions and normals because converting through viewspace
+ * will always be decomposed in at least 2 matrix operation. */
+
+/**
+ * Some clarification:
+ * Usually Normal matrix is transpose(inverse(ViewMatrix * ModelMatrix))
+ *
+ * But since it is slow to multiply matrices we decompose it. Decomposing
+ * inversion and transposition both invert the product order leaving us with
+ * the same original order:
+ * transpose(ViewMatrixInverse) * transpose(ModelMatrixInverse)
+ *
+ * Knowing that the view matrix is orthogonal, the transpose is also the inverse.
+ * NOTE: This is only valid because we are only using the mat3 of the ViewMatrixInverse.
+ * ViewMatrix * transpose(ModelMatrixInverse)
+ */
+#define NormalMatrix transpose(mat3(ModelMatrixInverse))
+#define NormalMatrixInverse transpose(mat3(ModelMatrix))
+
+#define normal_object_to_view(n) (mat3(ViewMatrix) * (NormalMatrix * n))
+#define normal_object_to_world(n) (NormalMatrix * n)
+#define normal_world_to_object(n) (NormalMatrixInverse * n)
+#define normal_world_to_view(n) (mat3(ViewMatrix) * n)
+#define normal_view_to_world(n) (mat3(ViewMatrixInverse) * n)
+
+#define point_object_to_ndc(p) (ViewProjectionMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0))
+#define point_object_to_view(p) ((ViewMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0)).xyz)
+#define point_object_to_world(p) ((ModelMatrix * vec4(p, 1.0)).xyz)
+#define point_view_to_ndc(p) (ProjectionMatrix * vec4(p, 1.0))
+#define point_view_to_object(p) ((ModelMatrixInverse * (ViewMatrixInverse * vec4(p, 1.0))).xyz)
+#define point_view_to_world(p) ((ViewMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_ndc(p) (ViewProjectionMatrix * vec4(p, 1.0))
+#define point_world_to_object(p) ((ModelMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_view(p) ((ViewMatrix * vec4(p, 1.0)).xyz)
+
+/* Due to some shader compiler bug, we somewhat need to access gl_VertexID
+ * to make vertex shaders work. even if it's actually dead code. */
+#if defined(GPU_INTEL) && defined(GPU_OPENGL)
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND gl_Position.x = float(gl_VertexID);
+#else
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND
+#endif
+
+#define DRW_BASE_SELECTED (1 << 1)
+#define DRW_BASE_FROM_DUPLI (1 << 2)
+#define DRW_BASE_FROM_SET (1 << 3)
+#define DRW_BASE_ACTIVE (1 << 4)
+
+/* ---- Opengl Depth conversion ---- */
+
+float linear_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zn * zf) / (z * (zn - zf) + zf);
+  }
+  else {
+    return (z * 2.0 - 1.0) * zf;
+  }
+}
+
+float buffer_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zf * (zn - z)) / (z * (zn - zf));
+  }
+  else {
+    return (z / (zf * 2.0)) + 0.5;
+  }
+}
+
+float get_view_z_from_depth(float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = 2.0 * depth - 1.0;
+    return -ProjectionMatrix[3][2] / (d + ProjectionMatrix[2][2]);
+  }
+  else {
+    return ViewVecs[0].z + depth * ViewVecs[1].z;
+  }
+}
+
+float get_depth_from_view_z(float z)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = (-ProjectionMatrix[3][2] / z) - ProjectionMatrix[2][2];
+    return d * 0.5 + 0.5;
+  }
+  else {
+    return (z - ViewVecs[0].z) / ViewVecs[1].z;
+  }
+}
+
+vec2 get_uvs_from_view(vec3 view)
+{
+  vec4 ndc = ProjectionMatrix * vec4(view, 1.0);
+  return (ndc.xy / ndc.w) * 0.5 + 0.5;
+}
+
+vec3 get_view_space_from_depth(vec2 uvcoords, float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return vec3(ViewVecs[0].xy + uvcoords * ViewVecs[1].xy, 1.0) * get_view_z_from_depth(depth);
+  }
+  else {
+    return ViewVecs[0].xyz + vec3(uvcoords, depth) * ViewVecs[1].xyz;
+  }
+}
+
+vec3 get_world_space_from_depth(vec2 uvcoords, float depth)
+{
+  return (ViewMatrixInverse * vec4(get_view_space_from_depth(uvcoords, depth), 1.0)).xyz;
+}
+
+vec3 get_view_vector_from_screen_uv(vec2 uv)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return normalize(vec3(ViewVecs[0].xy + uv * ViewVecs[1].xy, 1.0));
+  }
+  else {
+    return vec3(0.0, 0.0, 1.0);
+  }
+}
+
+#endif /* COMMON_VIEW_LIB_GLSL */
+
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+
+#if defined(GPU_VERTEX_SHADER) || defined(GPU_GEOMETRY_SHADER)
+
+void view_clipping_distances(vec3 wpos)
+{
+#  ifdef USE_WORLD_CLIP_PLANES
+  vec4 pos_4d = vec4(wpos, 1.0);
+  gl_ClipDistance[0] = dot(drw_view.clip_planes[0], pos_4d);
+  gl_ClipDistance[1] = dot(drw_view.clip_planes[1], pos_4d);
+  gl_ClipDistance[2] = dot(drw_view.clip_planes[2], pos_4d);
+  gl_ClipDistance[3] = dot(drw_view.clip_planes[3], pos_4d);
+  gl_ClipDistance[4] = dot(drw_view.clip_planes[4], pos_4d);
+  gl_ClipDistance[5] = dot(drw_view.clip_planes[5], pos_4d);
+#  endif
+}
+
+void view_clipping_distances_bypass()
+{
+#  ifdef USE_WORLD_CLIP_PLANES
+  gl_ClipDistance[0] = 1.0;
+  gl_ClipDistance[1] = 1.0;
+  gl_ClipDistance[2] = 1.0;
+  gl_ClipDistance[3] = 1.0;
+  gl_ClipDistance[4] = 1.0;
+  gl_ClipDistance[5] = 1.0;
+#  endif
+}
+
+/* Kept as define for compiler compatibility. */
+#  ifdef USE_WORLD_CLIP_PLANES
+#    define view_clipping_distances_set(c) \
+      gl_ClipDistance[0] = (c).gl_ClipDistance[0]; \
+      gl_ClipDistance[1] = (c).gl_ClipDistance[1]; \
+      gl_ClipDistance[2] = (c).gl_ClipDistance[2]; \
+      gl_ClipDistance[3] = (c).gl_ClipDistance[3]; \
+      gl_ClipDistance[4] = (c).gl_ClipDistance[4]; \
+      gl_ClipDistance[5] = (c).gl_ClipDistance[5];
+
+#  else
+#    define view_clipping_distances_set(c)
+#  endif
+
+#endif
+
+/* NOTE: To be used with UNIFORM_RESOURCE_ID and INSTANCED_ATTR as define. */
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+
+#ifndef DRW_SHADER_SHARED_H
+
+in vec4 pos; /* Position and radius. */
+
+/* ---- Instanced attribs ---- */
+
+in vec3 pos_inst;
+in vec3 nor;
+
+#endif
+
+mat3 pointcloud_get_facing_matrix(vec3 p)
+{
+  mat3 facing_mat;
+  facing_mat[2] = cameraVec(p);
+  facing_mat[1] = normalize(cross(ViewMatrixInverse[0].xyz, facing_mat[2]));
+  facing_mat[0] = cross(facing_mat[1], facing_mat[2]);
+  return facing_mat;
+}
+
+/* Returns world center position and radius. */
+void pointcloud_get_pos_and_radius(out vec3 outpos, out float outradius)
+{
+  outpos = point_object_to_world(pos.xyz);
+  outradius = dot(abs(mat3(ModelMatrix) * pos.www), vec3(1.0 / 3.0));
+}
+
+/* Return world position and normal. */
+void pointcloud_get_pos_and_nor(out vec3 outpos, out vec3 outnor)
+{
+  vec3 p;
+  float radius;
+  pointcloud_get_pos_and_radius(p, radius);
+
+  mat3 facing_mat = pointcloud_get_facing_matrix(p);
+
+  /* TODO(fclem): remove multiplication here. Here only for keeping the size correct for now. */
+  radius *= 0.01;
+  outpos = p + (facing_mat * pos_inst) * radius;
+  outnor = facing_mat * nor;
+}
+
+vec3 pointcloud_get_pos(void)
+{
+  vec3 outpos, outnor;
+  pointcloud_get_pos_and_nor(outpos, outnor);
+  return outpos;
+}
+
+#define EPSILON 0.00001
+
+#define CAVITY_BUFFER_RANGE 4.0
+
+/* From http://aras-p.info/texts/CompactNormalStorage.html
+ * Using Method #4: Spheremap Transform */
+vec3 workbench_normal_decode(vec4 enc)
+{
+  vec2 fenc = enc.xy * 4.0 - 2.0;
+  float f = dot(fenc, fenc);
+  float g = sqrt(1.0 - f / 4.0);
+  vec3 n;
+  n.xy = fenc * g;
+  n.z = 1 - f / 2;
+  return n;
+}
+
+/* From http://aras-p.info/texts/CompactNormalStorage.html
+ * Using Method #4: Spheremap Transform */
+vec2 workbench_normal_encode(bool front_face, vec3 n)
+{
+  n = normalize(front_face ? n : -n);
+  float p = sqrt(n.z * 8.0 + 8.0);
+  n.xy = clamp(n.xy / p + 0.5, 0.0, 1.0);
+  return n.xy;
+}
+
+/* Encoding into the alpha of a RGBA16F texture. (10bit mantissa) */
+#define TARGET_BITCOUNT 8u
+#define METALLIC_BITS 3u /* Metallic channel is less important. */
+#define ROUGHNESS_BITS (TARGET_BITCOUNT - METALLIC_BITS)
+
+/* Encode 2 float into 1 with the desired precision. */
+float workbench_float_pair_encode(float v1, float v2)
+{
+  // const uint v1_mask = ~(0xFFFFFFFFu << ROUGHNESS_BITS);
+  // const uint v2_mask = ~(0xFFFFFFFFu << METALLIC_BITS);
+  /* Same as above because some compiler are very dumb and think we use medium int. */
+  const int v1_mask = 0x1F;
+  const int v2_mask = 0x7;
+  int iv1 = int(v1 * float(v1_mask));
+  int iv2 = int(v2 * float(v2_mask)) << int(ROUGHNESS_BITS);
+  return float(iv1 | iv2);
+}
+
+void workbench_float_pair_decode(float data, out float v1, out float v2)
+{
+  // const uint v1_mask = ~(0xFFFFFFFFu << ROUGHNESS_BITS);
+  // const uint v2_mask = ~(0xFFFFFFFFu << METALLIC_BITS);
+  /* Same as above because some compiler are very dumb and think we use medium int. */
+  const int v1_mask = 0x1F;
+  const int v2_mask = 0x7;
+  int idata = int(data);
+  v1 = float(idata & v1_mask) * (1.0 / float(v1_mask));
+  v2 = float(idata >> int(ROUGHNESS_BITS)) * (1.0 / float(v2_mask));
+}
+
+void workbench_material_data_get(
+    int handle, out vec3 color, out float alpha, out float roughness, out float metallic)
+{
+  handle = (materialIndex != -1) ? materialIndex : handle;
+  vec4 data = materials_data[uint(handle) & 0xFFFu];
+  color = data.rgb;
+
+  uint encoded_data = floatBitsToUint(data.w);
+  alpha = float((encoded_data >> 16u) & 0xFFu) * (1.0 / 255.0);
+  roughness = float((encoded_data >> 8u) & 0xFFu) * (1.0 / 255.0);
+  metallic = float(encoded_data & 0xFFu) * (1.0 / 255.0);
+}
+
+/* TODO(fclem): deduplicate code. */
+bool node_tex_tile_lookup(inout vec3 co, sampler2DArray ima, sampler1DArray map)
+{
+  vec2 tile_pos = floor(co.xy);
+
+  if (tile_pos.x < 0 || tile_pos.y < 0 || tile_pos.x >= 10) {
+    return false;
+  }
+
+  float tile = 10.0 * tile_pos.y + tile_pos.x;
+  if (tile >= textureSize(map, 0).x) {
+    return false;
+  }
+
+  /* Fetch tile information. */
+  float tile_layer = texelFetch(map, ivec2(tile, 0), 0).x;
+  if (tile_layer < 0.0) {
+    return false;
+  }
+
+  vec4 tile_info = texelFetch(map, ivec2(tile, 1), 0);
+
+  co = vec3(((co.xy - tile_pos) * tile_info.zw) + tile_info.xy, tile_layer);
+  return true;
+}
+
+vec3 workbench_image_color(vec2 uvs)
+{
+#ifdef V3D_SHADING_TEXTURE_COLOR
+  vec4 color;
+
+#  ifdef TEXTURE_IMAGE_ARRAY
+  vec3 co = vec3(uvs, 0.0);
+  if (node_tex_tile_lookup(co, imageTileArray, imageTileData)) {
+    color = texture(imageTileArray, co);
+  }
+  else {
+    color = vec4(1.0, 0.0, 1.0, 1.0);
+  }
+#  else
+
+  color = texture(imageTexture, uvs);
+#  endif
+
+  /* Unpremultiply if stored multiplied, since straight alpha is expected by shaders. */
+  if (imagePremult && !(color.a == 0.0 || color.a == 1.0)) {
+    color.rgb /= color.a;
+  }
+
+#  ifdef GPU_FRAGMENT_SHADER
+  if (color.a < imageTransparencyCutoff) {
+    discard;
+  }
+#  endif
+
+  return color.rgb;
+#else
+
+  return vec3(1.0);
+#endif
+}
+
+#pragma BLENDER_REQUIRE(common_view_clipping_lib.glsl)
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+#pragma BLENDER_REQUIRE(common_pointcloud_lib.glsl)
+#pragma BLENDER_REQUIRE(workbench_common_lib.glsl)
+#pragma BLENDER_REQUIRE(workbench_material_lib.glsl)
+#pragma BLENDER_REQUIRE(workbench_image_lib.glsl)
+
+void main()
+{
+  vec3 world_pos;
+  pointcloud_get_pos_and_nor(world_pos, normal_interp);
+
+  normal_interp = normalize(normal_world_to_view(normal_interp));
+
+  gl_Position = point_world_to_ndc(world_pos);
+
+  view_clipping_distances(world_pos);
+
+  uv_interp = vec2(0.0);
+
+  workbench_material_data_get(resource_handle, color_interp, alpha_interp, _roughness, metallic);
+
+  if (materialIndex == 0) {
+    color_interp = vec3(1.0);
+  }
+
+  object_id = int(uint(resource_handle) & 0xFFFFu) + 1;
+}
+
+[fragment shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_FRAGMENT_SHADER
+#define V3D_SHADING_TEXTURE_COLOR 
+#define UNIFORM_RESOURCE_ID 
+#define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id) 
+#define V3D_LIGHTING_FLAT 
+#define USE_GPU_SHADER_CREATE_INFO
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. All rights reserved. */
+
+/** \file
+ * \ingroup gpu
+ *
+ * Glue definition to make shared declaration of struct & functions work in both C / C++ and GLSL.
+ * We use the same vector and matrix types as Blender C++. Some math functions are defined to use
+ * the float version to match the GLSL syntax.
+ * This file can be used for C & C++ code and the syntax used should follow the same rules.
+ * Some preprocessing is done by the GPU back-end to make it GLSL compatible.
+ *
+ * IMPORTANT:
+ * - Always use `u` suffix for enum values. GLSL do not support implicit cast.
+ * - Define all values. This is in order to simplify custom pre-processor code.
+ * - (C++ only) Always use `uint32_t` as underlying type (`enum eMyEnum : uint32_t`).
+ * - (C only) do NOT use the enum type inside UBO/SSBO structs and use `uint` instead.
+ * - Use float suffix by default for float literals to avoid double promotion in C++.
+ * - Pack one float or int after a vec3/ivec3 to fulfill alignment rules.
+ *
+ * NOTE: Due to alignment restriction and buggy drivers, do not try to use mat3 inside structs.
+ * NOTE: (UBO only) Do not use arrays of float. They are padded to arrays of vec4 and are not worth
+ * it. This does not apply to SSBO.
+ *
+ * IMPORTANT: Do not forget to align mat4, vec3 and vec4 to 16 bytes, and vec2 to 8 bytes.
+ *
+ * NOTE: You can use bool type using bool1 a int boolean type matching the GLSL type.
+ */
+
+#ifdef GPU_SHADER
+#  define BLI_STATIC_ASSERT_ALIGN(type_, align_)
+#  define BLI_STATIC_ASSERT_SIZE(type_, size_)
+#  define static
+#  define inline
+#  define cosf cos
+#  define sinf sin
+#  define tanf tan
+#  define acosf acos
+#  define asinf asin
+#  define atanf atan
+#  define floorf floor
+#  define ceilf ceil
+#  define sqrtf sqrt
+#  define expf exp
+
+#  define float2 vec2
+#  define float3 vec3
+#  define float4 vec4
+#  define float4x4 mat4
+#  define int2 ivec2
+#  define int3 ivec3
+#  define int4 ivec4
+#  define uint2 uvec2
+#  define uint3 uvec3
+#  define uint4 uvec4
+#  define bool1 bool
+#  define bool2 bvec2
+#  define bool3 bvec3
+#  define bool4 bvec4
+
+#else /* C / C++ */
+#  pragma once
+
+#  include  BLI_assert.h 
+
+#  ifdef __cplusplus
+#    include  BLI_float4x4.hh 
+#    include  BLI_math_vec_types.hh 
+using blender::float2;
+using blender::float3;
+using blender::float4;
+using blender::float4x4;
+using blender::int2;
+using blender::int3;
+using blender::int4;
+using blender::uint2;
+using blender::uint3;
+using blender::uint4;
+using bool1 = int;
+using bool2 = blender::int2;
+using bool3 = blender::int3;
+using bool4 = blender::int4;
+
+#  else /* C */
+typedef float float2[2];
+typedef float float3[3];
+typedef float float4[4];
+typedef float float4x4[4][4];
+typedef int int2[2];
+typedef int int3[2];
+typedef int int4[4];
+typedef uint uint2[2];
+typedef uint uint3[3];
+typedef uint uint4[4];
+typedef int bool1;
+typedef int bool2[2];
+typedef int bool3[2];
+typedef int bool4[4];
+#  endif
+
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader.h 
+#  include  GPU_shader_shared_utils.h 
+
+typedef struct ViewInfos ViewInfos;
+typedef struct ObjectMatrices ObjectMatrices;
+typedef struct ObjectInfos ObjectInfos;
+typedef struct VolumeInfos VolumeInfos;
+typedef struct CurvesInfos CurvesInfos;
+#endif
+
+#define DRW_SHADER_SHARED_H
+
+#define DRW_RESOURCE_CHUNK_LEN 512
+
+/* Define the maximum number of grid we allow in a volume UBO. */
+#define DRW_GRID_PER_VOLUME_MAX 16
+
+/* Define the maximum number of attribute we allow in a curves UBO.
+ * This should be kept in sync with `GPU_ATTR_MAX` */
+#define DRW_ATTRIBUTE_PER_CURVES_MAX 15
+
+struct ViewInfos {
+  /* View matrices */
+  float4x4 persmat;
+  float4x4 persinv;
+  float4x4 viewmat;
+  float4x4 viewinv;
+  float4x4 winmat;
+  float4x4 wininv;
+
+  float4 clip_planes[6];
+  float4 viewvecs[2];
+  /* Should not be here. Not view dependent (only main view). */
+  float4 viewcamtexcofac;
+
+  float2 viewport_size;
+  float2 viewport_size_inverse;
+
+  /** Frustum culling data. */
+  /** NOTE: vec3 arrays are padded to vec4. */
+  float4 frustum_corners[8];
+  float4 frustum_planes[6];
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+/* Do not override old definitions if the shader uses this header but not shader info. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(@fclem): Mass rename. */
+#  define ViewProjectionMatrix drw_view.persmat
+#  define ViewProjectionMatrixInverse drw_view.persinv
+#  define ViewMatrix drw_view.viewmat
+#  define ViewMatrixInverse drw_view.viewinv
+#  define ProjectionMatrix drw_view.winmat
+#  define ProjectionMatrixInverse drw_view.wininv
+#  define clipPlanes drw_view.clip_planes
+#  define ViewVecs drw_view.viewvecs
+#  define CameraTexCoFactors drw_view.viewcamtexcofac
+#endif
+
+struct ObjectMatrices {
+  float4x4 drw_modelMatrix;
+  float4x4 drw_modelMatrixInverse;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct ObjectInfos {
+  float4 drw_OrcoTexCoFactors[2];
+  float4 drw_ObjectColor;
+  float4 drw_Infos;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct VolumeInfos {
+  /* Object to grid-space. */
+  float4x4 grids_xform[DRW_GRID_PER_VOLUME_MAX];
+  /* NOTE: vec4 for alignment. Only float3 needed. */
+  float4 color_mul;
+  float density_scale;
+  float temperature_mul;
+  float temperature_bias;
+  float _pad;
+};
+BLI_STATIC_ASSERT_ALIGN(VolumeInfos, 16)
+
+struct CurvesInfos {
+  /* Per attribute scope, follows loading order.
+   * NOTE: uint as bool in GLSL is 4 bytes.
+   * NOTE: GLSL pad arrays of scalar to 16 bytes (std140). */
+  uint4 is_point_attribute[DRW_ATTRIBUTE_PER_CURVES_MAX];
+};
+BLI_STATIC_ASSERT_ALIGN(CurvesInfos, 16)
+
+#define OrcoTexCoFactors (drw_infos[resource_id].drw_OrcoTexCoFactors)
+#define ObjectInfo (drw_infos[resource_id].drw_Infos)
+#define ObjectColor (drw_infos[resource_id].drw_ObjectColor)
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+#endif
+
+#define WORKBENCH_SHADER_SHARED_H
+
+struct LightData {
+  float4 direction;
+  float4 specular_color;
+  float4 diffuse_color_wrap; /* rgb: diffuse col a: wrapped lighting factor */
+};
+
+struct WorldData {
+  float4 viewport_size;
+  float4 object_outline_color;
+  float4 shadow_direction_vs;
+  float shadow_focus;
+  float shadow_shift;
+  float shadow_mul;
+  float shadow_add;
+  /* - 16 bytes alignment - */
+  LightData lights[4];
+  float4 ambient_color;
+
+  int cavity_sample_start;
+  int cavity_sample_end;
+  float cavity_sample_count_inv;
+  float cavity_jitter_scale;
+
+  float cavity_valley_factor;
+  float cavity_ridge_factor;
+  float cavity_attenuation;
+  float cavity_distance;
+
+  float curvature_ridge;
+  float curvature_valley;
+  float ui_scale;
+  float _pad0;
+
+  int matcap_orientation;
+  bool use_specular;
+  int _pad1;
+  int _pad2;
+};
+
+#define viewport_size_inv viewport_size.zw
+
+/* Pass Resources. */
+layout(binding = 0, std140) uniform drw_view { ViewInfos _drw_view; };
+layout(binding = 4, std140) uniform world_data { WorldData _world_data; };
+layout(binding = 5, std140) uniform materials_data { vec4 _materials_data[4096]; };
+#define drw_view (_drw_view)
+#define world_data (_world_data)
+#define materials_data (_materials_data)
+
+/* Batch Resources. */
+layout(binding = 2) uniform sampler2D imageTexture;
+
+/* Push Constants. */
+uniform bool imagePremult;
+uniform float imageTransparencyCutoff;
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+uniform int drw_ResourceID;
+uniform int drw_resourceChunk;
+uniform bool forceShadowing;
+uniform int materialIndex;
+uniform bool useMatcap;
+
+
+/* Interfaces. */
+in workbench_material_iface{
+  smooth vec3 normal_interp;
+  smooth vec3 color_interp;
+  smooth float alpha_interp;
+  smooth vec2 uv_interp;
+  flat int object_id;
+  flat float _roughness;
+  flat float metallic;
+};
+layout(depth_any) out float gl_FragDepth;
+
+/* Outputs. */
+layout(location = 0) out vec4 transparentAccum;
+layout(location = 1) out vec4 revealageAccum;
+layout(location = 2) out uint objectId;
+
+
+/* WORKAROUND: to guard against double include in EEVEE. */
+#ifndef COMMON_VIEW_LIB_GLSL
+#define COMMON_VIEW_LIB_GLSL
+
+/* Temporary until we fully make the switch. */
+#if !defined(USE_GPU_SHADER_CREATE_INFO)
+
+#  define DRW_RESOURCE_CHUNK_LEN 512
+
+/* keep in sync with DRWManager.view_data */
+layout(std140) uniform viewBlock
+{
+  /* Same order as DRWViewportMatrixType */
+  mat4 ViewProjectionMatrix;
+  mat4 ViewProjectionMatrixInverse;
+  mat4 ViewMatrix;
+  mat4 ViewMatrixInverse;
+  mat4 ProjectionMatrix;
+  mat4 ProjectionMatrixInverse;
+
+  vec4 clipPlanes[6];
+
+  /* View frustum corners [NDC(-1.0, -1.0, -1.0) & NDC(1.0, 1.0, 1.0)].
+   * Fourth components are near and far values. */
+  vec4 ViewVecs[2];
+
+  /* TODO: move it elsewhere. */
+  vec4 CameraTexCoFactors;
+};
+
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef USE_GPU_SHADER_CREATE_INFO
+#  ifndef DRW_RESOURCE_CHUNK_LEN
+#    error Missing draw_view additional create info on shader create info
+#  endif
+#endif
+
+#define ViewNear (ViewVecs[0].w)
+#define ViewFar (ViewVecs[1].w)
+
+#define cameraForward ViewMatrixInverse[2].xyz
+#define cameraPos ViewMatrixInverse[3].xyz
+vec3 cameraVec(vec3 P)
+{
+  return ((ProjectionMatrix[3][3] == 0.0) ? normalize(cameraPos - P) : cameraForward);
+}
+#define viewCameraVec(vP) ((ProjectionMatrix[3][3] == 0.0) ? normalize(-vP) : vec3(0.0, 0.0, 1.0))
+
+#ifdef world_clip_planes_calc_clip_distance
+#  undef world_clip_planes_calc_clip_distance
+#  define world_clip_planes_calc_clip_distance(p) \
+    _world_clip_planes_calc_clip_distance(p, clipPlanes)
+#endif
+
+#ifdef COMMON_GLOBALS_LIB
+/* TODO move to overlay engine. */
+float mul_project_m4_v3_zfac(in vec3 co)
+{
+  return pixelFac * ((ViewProjectionMatrix[0][3] * co.x) + (ViewProjectionMatrix[1][3] * co.y) +
+                     (ViewProjectionMatrix[2][3] * co.z) + ViewProjectionMatrix[3][3]);
+}
+#endif
+
+/* Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+mat4 extract_matrix_packed_data(mat4 mat, out vec4 dataA, out vec4 dataB)
+{
+  const float div = 1.0 / 255.0;
+  int a = int(mat[0][3]);
+  int b = int(mat[1][3]);
+  int c = int(mat[2][3]);
+  int d = int(mat[3][3]);
+  dataA = vec4(a & 0xFF, a >> 8, b & 0xFF, b >> 8) * div;
+  dataB = vec4(c & 0xFF, c >> 8, d & 0xFF, d >> 8) * div;
+  mat[0][3] = mat[1][3] = mat[2][3] = 0.0;
+  mat[3][3] = 1.0;
+  return mat;
+}
+
+/* Same here, Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+/* edge_start and edge_pos needs to be in the range [0..sizeViewport]. */
+vec4 pack_line_data(vec2 frag_co, vec2 edge_start, vec2 edge_pos)
+{
+  vec2 edge = edge_start - edge_pos;
+  float len = length(edge);
+  if (len > 0.0) {
+    edge /= len;
+    vec2 perp = vec2(-edge.y, edge.x);
+    float dist = dot(perp, frag_co - edge_start);
+    /* Add 0.1 to diffenrentiate with cleared pixels. */
+    return vec4(perp * 0.5 + 0.5, dist * 0.25 + 0.5 + 0.1, 1.0);
+  }
+  else {
+    /* Default line if the origin is perfectly aligned with a pixel. */
+    return vec4(1.0, 0.0, 0.5 + 0.1, 1.0);
+  }
+}
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+uniform int drw_resourceChunk;
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef GPU_VERTEX_SHADER
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+
+/* clang-format off */
+#    if defined(IN_PLACE_INSTANCES) || defined(INSTANCED_ATTR) || defined(DRW_LEGACY_MODEL_MATRIX) || defined(GPU_DEPRECATED_AMD_DRIVER)
+/* clang-format on */
+/* When drawing instances of an object at the same position. */
+#      define instanceId 0
+#    else
+#      define instanceId gl_InstanceID
+#    endif
+
+#    if defined(UNIFORM_RESOURCE_ID)
+/* This is in the case we want to do a special instance drawcall for one object but still want to
+ * have the right resourceId and all the correct ubo datas. */
+uniform int drw_ResourceID;
+#      define resource_id drw_ResourceID
+#    else
+#      define resource_id (gpu_BaseInstance + instanceId)
+#    endif
+
+/* Use this to declare and pass the value if
+ * the fragment shader uses the resource_id. */
+#    if defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    elif defined(USE_GEOMETRY_SHADER)
+#      define RESOURCE_ID_VARYING flat out int resourceIDGeom;
+#      define PASS_RESOURCE_ID resourceIDGeom = resource_id;
+#    else
+#      define RESOURCE_ID_VARYING flat out int resourceIDFrag;
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    endif
+
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif /* GPU_VERTEX_SHADER */
+
+/* Temporary until we fully make the switch. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(fclem): Rename PASS_RESOURCE_ID to DRW_RESOURCE_ID_VARYING_SET */
+#  if defined(UNIFORM_RESOURCE_ID)
+#    define resource_id drw_ResourceID
+#    define PASS_RESOURCE_ID
+
+#  elif defined(GPU_VERTEX_SHADER)
+#    define resource_id gpu_InstanceIndex
+#    define PASS_RESOURCE_ID drw_ResourceID_iface.resource_index = resource_id;
+
+#  elif defined(GPU_GEOMETRY_SHADER)
+#    define resource_id drw_ResourceID_iface_in[0].index
+#    define PASS_RESOURCE_ID drw_ResourceID_iface_out.resource_index = resource_id;
+
+#  elif defined(GPU_FRAGMENT_SHADER)
+#    define resource_id drw_ResourceID_iface.resource_index
+#  endif
+
+/* TODO(fclem): Remove. */
+#  define RESOURCE_ID_VARYING
+
+#else
+/* If used in a fragment / geometry shader, we pass
+ * resource_id as varying. */
+#  ifdef GPU_GEOMETRY_SHADER
+/* TODO(fclem): Remove. This is getting ridiculous. */
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING \
+        flat out int resourceIDFrag; \
+        flat in int resourceIDGeom[];
+#    else
+#      define RESOURCE_ID_VARYING
+#    endif
+
+#    define resource_id resourceIDGeom
+#    define PASS_RESOURCE_ID resourceIDFrag = resource_id[0];
+#  endif
+
+#  if defined(GPU_FRAGMENT_SHADER)
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+flat in int resourceIDFrag;
+#    endif
+#    define resource_id resourceIDFrag
+#  endif
+#endif
+
+/* Breaking this across multiple lines causes issues for some older GLSL compilers. */
+/* clang-format off */
+#if !defined(GPU_INTEL) && !defined(GPU_DEPRECATED_AMD_DRIVER) && (!defined(OS_MAC) || defined(GPU_METAL)) && !defined(INSTANCED_ATTR) && !defined(DRW_LEGACY_MODEL_MATRIX)
+/* clang-format on */
+
+/* Temporary until we fully make the switch. */
+#  ifndef DRW_SHADER_SHARED_H
+
+struct ObjectMatrices {
+  mat4 drw_modelMatrix;
+  mat4 drw_modelMatrixInverse;
+};
+#  endif /* DRW_SHADER_SHARED_H */
+
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+layout(std140) uniform modelBlock
+{
+  ObjectMatrices drw_matrices[DRW_RESOURCE_CHUNK_LEN];
+};
+
+#    define ModelMatrix (drw_matrices[resource_id].drw_modelMatrix)
+#    define ModelMatrixInverse (drw_matrices[resource_id].drw_modelMatrixInverse)
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#else /* GPU_INTEL */
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+/* Intel GPU seems to suffer performance impact when the model matrix is in UBO storage.
+ * So for now we just force using the legacy path. */
+/* Note that this is also a workaround of a problem on osx (amd or nvidia)
+ * and older amd driver on windows. */
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+#  define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id)
+#endif
+
+/** Transform shortcuts. */
+/* Rule of thumb: Try to reuse world positions and normals because converting through viewspace
+ * will always be decomposed in at least 2 matrix operation. */
+
+/**
+ * Some clarification:
+ * Usually Normal matrix is transpose(inverse(ViewMatrix * ModelMatrix))
+ *
+ * But since it is slow to multiply matrices we decompose it. Decomposing
+ * inversion and transposition both invert the product order leaving us with
+ * the same original order:
+ * transpose(ViewMatrixInverse) * transpose(ModelMatrixInverse)
+ *
+ * Knowing that the view matrix is orthogonal, the transpose is also the inverse.
+ * NOTE: This is only valid because we are only using the mat3 of the ViewMatrixInverse.
+ * ViewMatrix * transpose(ModelMatrixInverse)
+ */
+#define NormalMatrix transpose(mat3(ModelMatrixInverse))
+#define NormalMatrixInverse transpose(mat3(ModelMatrix))
+
+#define normal_object_to_view(n) (mat3(ViewMatrix) * (NormalMatrix * n))
+#define normal_object_to_world(n) (NormalMatrix * n)
+#define normal_world_to_object(n) (NormalMatrixInverse * n)
+#define normal_world_to_view(n) (mat3(ViewMatrix) * n)
+#define normal_view_to_world(n) (mat3(ViewMatrixInverse) * n)
+
+#define point_object_to_ndc(p) (ViewProjectionMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0))
+#define point_object_to_view(p) ((ViewMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0)).xyz)
+#define point_object_to_world(p) ((ModelMatrix * vec4(p, 1.0)).xyz)
+#define point_view_to_ndc(p) (ProjectionMatrix * vec4(p, 1.0))
+#define point_view_to_object(p) ((ModelMatrixInverse * (ViewMatrixInverse * vec4(p, 1.0))).xyz)
+#define point_view_to_world(p) ((ViewMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_ndc(p) (ViewProjectionMatrix * vec4(p, 1.0))
+#define point_world_to_object(p) ((ModelMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_view(p) ((ViewMatrix * vec4(p, 1.0)).xyz)
+
+/* Due to some shader compiler bug, we somewhat need to access gl_VertexID
+ * to make vertex shaders work. even if it's actually dead code. */
+#if defined(GPU_INTEL) && defined(GPU_OPENGL)
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND gl_Position.x = float(gl_VertexID);
+#else
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND
+#endif
+
+#define DRW_BASE_SELECTED (1 << 1)
+#define DRW_BASE_FROM_DUPLI (1 << 2)
+#define DRW_BASE_FROM_SET (1 << 3)
+#define DRW_BASE_ACTIVE (1 << 4)
+
+/* ---- Opengl Depth conversion ---- */
+
+float linear_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zn * zf) / (z * (zn - zf) + zf);
+  }
+  else {
+    return (z * 2.0 - 1.0) * zf;
+  }
+}
+
+float buffer_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zf * (zn - z)) / (z * (zn - zf));
+  }
+  else {
+    return (z / (zf * 2.0)) + 0.5;
+  }
+}
+
+float get_view_z_from_depth(float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = 2.0 * depth - 1.0;
+    return -ProjectionMatrix[3][2] / (d + ProjectionMatrix[2][2]);
+  }
+  else {
+    return ViewVecs[0].z + depth * ViewVecs[1].z;
+  }
+}
+
+float get_depth_from_view_z(float z)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = (-ProjectionMatrix[3][2] / z) - ProjectionMatrix[2][2];
+    return d * 0.5 + 0.5;
+  }
+  else {
+    return (z - ViewVecs[0].z) / ViewVecs[1].z;
+  }
+}
+
+vec2 get_uvs_from_view(vec3 view)
+{
+  vec4 ndc = ProjectionMatrix * vec4(view, 1.0);
+  return (ndc.xy / ndc.w) * 0.5 + 0.5;
+}
+
+vec3 get_view_space_from_depth(vec2 uvcoords, float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return vec3(ViewVecs[0].xy + uvcoords * ViewVecs[1].xy, 1.0) * get_view_z_from_depth(depth);
+  }
+  else {
+    return ViewVecs[0].xyz + vec3(uvcoords, depth) * ViewVecs[1].xyz;
+  }
+}
+
+vec3 get_world_space_from_depth(vec2 uvcoords, float depth)
+{
+  return (ViewMatrixInverse * vec4(get_view_space_from_depth(uvcoords, depth), 1.0)).xyz;
+}
+
+vec3 get_view_vector_from_screen_uv(vec2 uv)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return normalize(vec3(ViewVecs[0].xy + uv * ViewVecs[1].xy, 1.0));
+  }
+  else {
+    return vec3(0.0, 0.0, 1.0);
+  }
+}
+
+#endif /* COMMON_VIEW_LIB_GLSL */
+
+#define EPSILON 0.00001
+
+#define CAVITY_BUFFER_RANGE 4.0
+
+/* From http://aras-p.info/texts/CompactNormalStorage.html
+ * Using Method #4: Spheremap Transform */
+vec3 workbench_normal_decode(vec4 enc)
+{
+  vec2 fenc = enc.xy * 4.0 - 2.0;
+  float f = dot(fenc, fenc);
+  float g = sqrt(1.0 - f / 4.0);
+  vec3 n;
+  n.xy = fenc * g;
+  n.z = 1 - f / 2;
+  return n;
+}
+
+/* From http://aras-p.info/texts/CompactNormalStorage.html
+ * Using Method #4: Spheremap Transform */
+vec2 workbench_normal_encode(bool front_face, vec3 n)
+{
+  n = normalize(front_face ? n : -n);
+  float p = sqrt(n.z * 8.0 + 8.0);
+  n.xy = clamp(n.xy / p + 0.5, 0.0, 1.0);
+  return n.xy;
+}
+
+/* Encoding into the alpha of a RGBA16F texture. (10bit mantissa) */
+#define TARGET_BITCOUNT 8u
+#define METALLIC_BITS 3u /* Metallic channel is less important. */
+#define ROUGHNESS_BITS (TARGET_BITCOUNT - METALLIC_BITS)
+
+/* Encode 2 float into 1 with the desired precision. */
+float workbench_float_pair_encode(float v1, float v2)
+{
+  // const uint v1_mask = ~(0xFFFFFFFFu << ROUGHNESS_BITS);
+  // const uint v2_mask = ~(0xFFFFFFFFu << METALLIC_BITS);
+  /* Same as above because some compiler are very dumb and think we use medium int. */
+  const int v1_mask = 0x1F;
+  const int v2_mask = 0x7;
+  int iv1 = int(v1 * float(v1_mask));
+  int iv2 = int(v2 * float(v2_mask)) << int(ROUGHNESS_BITS);
+  return float(iv1 | iv2);
+}
+
+void workbench_float_pair_decode(float data, out float v1, out float v2)
+{
+  // const uint v1_mask = ~(0xFFFFFFFFu << ROUGHNESS_BITS);
+  // const uint v2_mask = ~(0xFFFFFFFFu << METALLIC_BITS);
+  /* Same as above because some compiler are very dumb and think we use medium int. */
+  const int v1_mask = 0x1F;
+  const int v2_mask = 0x7;
+  int idata = int(data);
+  v1 = float(idata & v1_mask) * (1.0 / float(v1_mask));
+  v2 = float(idata >> int(ROUGHNESS_BITS)) * (1.0 / float(v2_mask));
+}
+
+/* TODO(fclem): deduplicate code. */
+bool node_tex_tile_lookup(inout vec3 co, sampler2DArray ima, sampler1DArray map)
+{
+  vec2 tile_pos = floor(co.xy);
+
+  if (tile_pos.x < 0 || tile_pos.y < 0 || tile_pos.x >= 10) {
+    return false;
+  }
+
+  float tile = 10.0 * tile_pos.y + tile_pos.x;
+  if (tile >= textureSize(map, 0).x) {
+    return false;
+  }
+
+  /* Fetch tile information. */
+  float tile_layer = texelFetch(map, ivec2(tile, 0), 0).x;
+  if (tile_layer < 0.0) {
+    return false;
+  }
+
+  vec4 tile_info = texelFetch(map, ivec2(tile, 1), 0);
+
+  co = vec3(((co.xy - tile_pos) * tile_info.zw) + tile_info.xy, tile_layer);
+  return true;
+}
+
+vec3 workbench_image_color(vec2 uvs)
+{
+#ifdef V3D_SHADING_TEXTURE_COLOR
+  vec4 color;
+
+#  ifdef TEXTURE_IMAGE_ARRAY
+  vec3 co = vec3(uvs, 0.0);
+  if (node_tex_tile_lookup(co, imageTileArray, imageTileData)) {
+    color = texture(imageTileArray, co);
+  }
+  else {
+    color = vec4(1.0, 0.0, 1.0, 1.0);
+  }
+#  else
+
+  color = texture(imageTexture, uvs);
+#  endif
+
+  /* Unpremultiply if stored multiplied, since straight alpha is expected by shaders. */
+  if (imagePremult && !(color.a == 0.0 || color.a == 1.0)) {
+    color.rgb /= color.a;
+  }
+
+#  ifdef GPU_FRAGMENT_SHADER
+  if (color.a < imageTransparencyCutoff) {
+    discard;
+  }
+#  endif
+
+  return color.rgb;
+#else
+
+  return vec3(1.0);
+#endif
+}
+
+vec2 matcap_uv_compute(vec3 I, vec3 N, bool flipped)
+{
+  /* Quick creation of an orthonormal basis */
+  float a = 1.0 / (1.0 + I.z);
+  float b = -I.x * I.y * a;
+  vec3 b1 = vec3(1.0 - I.x * I.x * a, b, -I.x);
+  vec3 b2 = vec3(b, 1.0 - I.y * I.y * a, -I.y);
+  vec2 matcap_uv = vec2(dot(b1, N), dot(b2, N));
+  if (flipped) {
+    matcap_uv.x = -matcap_uv.x;
+  }
+  return matcap_uv * 0.496 + 0.5;
+}
+
+vec3 get_matcap_lighting(
+    sampler2D diffuse_matcap, sampler2D specular_matcap, vec3 base_color, vec3 N, vec3 I)
+{
+  bool flipped = world_data.matcap_orientation != 0;
+  vec2 uv = matcap_uv_compute(I, N, flipped);
+
+  vec3 diffuse = textureLod(diffuse_matcap, uv, 0.0).rgb;
+  vec3 specular = textureLod(specular_matcap, uv, 0.0).rgb;
+
+  return diffuse * base_color + specular * float(world_data.use_specular);
+}
+
+/* [Drobot2014a] Low Level Optimizations for GCN */
+vec4 fast_rcp(vec4 v)
+{
+  return intBitsToFloat(0x7eef370b - floatBitsToInt(v));
+}
+
+vec3 brdf_approx(vec3 spec_color, float roughness, float NV)
+{
+  /* Very rough own approx. We don't need it to be correct, just fast.
+   * Just simulate fresnel effect with roughness attenuation. */
+  float fresnel = exp2(-8.35 * NV) * (1.0 - roughness);
+  return mix(spec_color, vec3(1.0), fresnel);
+}
+
+void prep_specular(
+    vec3 L, vec3 I, vec3 N, vec3 R, out float NL, out float wrapped_NL, out float spec_angle)
+{
+  wrapped_NL = dot(L, R);
+  vec3 half_dir = normalize(L + I);
+  spec_angle = clamp(dot(half_dir, N), 0.0, 1.0);
+  NL = clamp(dot(L, N), 0.0, 1.0);
+}
+
+/* Normalized Blinn shading */
+vec4 blinn_specular(vec4 shininess, vec4 spec_angle, vec4 NL)
+{
+  /* Pi is already divided in the light power.
+   * normalization_factor = (shininess + 8.0) / (8.0 * M_PI) */
+  vec4 normalization_factor = shininess * 0.125 + 1.0;
+  vec4 spec_light = pow(spec_angle, shininess) * NL * normalization_factor;
+
+  return spec_light;
+}
+
+/* NL need to be unclamped. w in [0..1] range. */
+vec4 wrapped_lighting(vec4 NL, vec4 w)
+{
+  vec4 w_1 = w + 1.0;
+  vec4 denom = fast_rcp(w_1 * w_1);
+  return clamp((NL + w) * denom, 0.0, 1.0);
+}
+
+vec3 get_world_lighting(vec3 base_color, float roughness, float metallic, vec3 N, vec3 I)
+{
+  vec3 specular_color, diffuse_color;
+
+  if (world_data.use_specular) {
+    diffuse_color = mix(base_color, vec3(0.0), metallic);
+    specular_color = mix(vec3(0.05), base_color, metallic);
+  }
+  else {
+    diffuse_color = base_color;
+    specular_color = vec3(0.0);
+  }
+
+  vec3 specular_light = world_data.ambient_color.rgb;
+  vec3 diffuse_light = world_data.ambient_color.rgb;
+  vec4 wrap = vec4(world_data.lights[0].diffuse_color_wrap.a,
+                   world_data.lights[1].diffuse_color_wrap.a,
+                   world_data.lights[2].diffuse_color_wrap.a,
+                   world_data.lights[3].diffuse_color_wrap.a);
+
+  if (world_data.use_specular) {
+    /* Prepare Specular computation. Eval 4 lights at once. */
+    vec3 R = -reflect(I, N);
+
+#ifdef GPU_METAL
+    /* Split vectors into arrays of floats. Partial vector references are unsupported by MSL. */
+    float spec_angle[4], spec_NL[4], wrap_NL[4];
+#  define AS_VEC4(a) vec4(a[0], a[1], a[2], a[3])
+#else
+    vec4 spec_angle, spec_NL, wrap_NL;
+#  define AS_VEC4(a) a
+#endif
+    prep_specular(
+        world_data.lights[0].direction.xyz, I, N, R, spec_NL[0], wrap_NL[0], spec_angle[0]);
+    prep_specular(
+        world_data.lights[1].direction.xyz, I, N, R, spec_NL[1], wrap_NL[1], spec_angle[1]);
+    prep_specular(
+        world_data.lights[2].direction.xyz, I, N, R, spec_NL[2], wrap_NL[2], spec_angle[2]);
+    prep_specular(
+        world_data.lights[3].direction.xyz, I, N, R, spec_NL[3], wrap_NL[3], spec_angle[3]);
+
+    vec4 gloss = vec4(1.0 - roughness);
+    /* Reduce gloss for smooth light. (simulate bigger light) */
+    gloss *= 1.0 - wrap;
+    vec4 shininess = exp2(10.0 * gloss + 1.0);
+
+    vec4 spec_light = blinn_specular(shininess, AS_VEC4(spec_angle), AS_VEC4(spec_NL));
+
+    /* Simulate Env. light. */
+    vec4 w = mix(wrap, vec4(1.0), roughness);
+    vec4 spec_env = wrapped_lighting(AS_VEC4(wrap_NL), w);
+#undef AS_VEC4
+
+    spec_light = mix(spec_light, spec_env, wrap * wrap);
+
+    /* Multiply result by lights specular colors. */
+    specular_light += spec_light.x * world_data.lights[0].specular_color.rgb;
+    specular_light += spec_light.y * world_data.lights[1].specular_color.rgb;
+    specular_light += spec_light.z * world_data.lights[2].specular_color.rgb;
+    specular_light += spec_light.w * world_data.lights[3].specular_color.rgb;
+
+    float NV = clamp(dot(N, I), 0.0, 1.0);
+    specular_color = brdf_approx(specular_color, roughness, NV);
+  }
+  specular_light *= specular_color;
+
+  /* Prepare diffuse computation. Eval 4 lights at once. */
+  vec4 diff_NL;
+  diff_NL.x = dot(world_data.lights[0].direction.xyz, N);
+  diff_NL.y = dot(world_data.lights[1].direction.xyz, N);
+  diff_NL.z = dot(world_data.lights[2].direction.xyz, N);
+  diff_NL.w = dot(world_data.lights[3].direction.xyz, N);
+
+  vec4 diff_light = wrapped_lighting(diff_NL, wrap);
+
+  /* Multiply result by lights diffuse colors. */
+  diffuse_light += diff_light.x * world_data.lights[0].diffuse_color_wrap.rgb;
+  diffuse_light += diff_light.y * world_data.lights[1].diffuse_color_wrap.rgb;
+  diffuse_light += diff_light.z * world_data.lights[2].diffuse_color_wrap.rgb;
+  diffuse_light += diff_light.w * world_data.lights[3].diffuse_color_wrap.rgb;
+
+  /* Energy conservation with colored specular look strange.
+   * Limit this strangeness by using mono-chromatic specular intensity. */
+  float spec_energy = dot(specular_color, vec3(0.33333));
+
+  diffuse_light *= diffuse_color * (1.0 - spec_energy);
+
+  return diffuse_light + specular_light;
+}
+
+float get_shadow(vec3 N, bool force_shadowing)
+{
+  float light_factor = -dot(N, world_data.shadow_direction_vs.xyz);
+  float shadow_mix = smoothstep(world_data.shadow_shift, world_data.shadow_focus, light_factor);
+  shadow_mix *= force_shadowing ? 0.0 : world_data.shadow_mul;
+  return shadow_mix + world_data.shadow_add;
+}
+
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+#pragma BLENDER_REQUIRE(workbench_common_lib.glsl)
+#pragma BLENDER_REQUIRE(workbench_image_lib.glsl)
+#pragma BLENDER_REQUIRE(workbench_matcap_lib.glsl)
+#pragma BLENDER_REQUIRE(workbench_world_light_lib.glsl)
+
+/* Special function only to be used with calculate_transparent_weight(). */
+float linear_zdepth(float depth, vec4 viewvecs[2], mat4 proj_mat)
+{
+  if (proj_mat[3][3] == 0.0) {
+    float d = 2.0 * depth - 1.0;
+    return -proj_mat[3][2] / (d + proj_mat[2][2]);
+  }
+  else {
+    /* Return depth from near plane. */
+    return depth * viewvecs[1].z;
+  }
+}
+
+/* Based on :
+ * McGuire and Bavoil, Weighted Blended Order-Independent Transparency, Journal of
+ * Computer Graphics Techniques (JCGT), vol. 2, no. 2, 122–141, 2013
+ */
+float calculate_transparent_weight(void)
+{
+  float z = linear_zdepth(gl_FragCoord.z, drw_view.viewvecs, drw_view.winmat);
+#if 0
+  /* Eq 10 : Good for surfaces with varying opacity (like particles) */
+  float a = min(1.0, alpha * 10.0) + 0.01;
+  float b = -gl_FragCoord.z * 0.95 + 1.0;
+  float w = a * a * a * 3e2 * b * b * b;
+#else
+  /* Eq 7 put more emphasis on surfaces closer to the view. */
+  // float w = 10.0 / (1e-5 + pow(abs(z) / 5.0, 2.0) + pow(abs(z) / 200.0, 6.0)); /* Eq 7 */
+  // float w = 10.0 / (1e-5 + pow(abs(z) / 10.0, 3.0) + pow(abs(z) / 200.0, 6.0)); /* Eq 8 */
+  // float w = 10.0 / (1e-5 + pow(abs(z) / 200.0, 4.0)); /* Eq 9 */
+  /* Same as eq 7, but optimized. */
+  float a = abs(z) / 5.0;
+  float b = abs(z) / 200.0;
+  b *= b;
+  float w = 10.0 / ((1e-5 + a * a) + b * (b * b)); /* Eq 7 */
+#endif
+  return clamp(w, 1e-2, 3e2);
+}
+
+void main()
+{
+  /* Normal and Incident vector are in viewspace. Lighting is evaluated in viewspace. */
+  vec2 uv_viewport = gl_FragCoord.xy * world_data.viewport_size_inv;
+  vec3 I = get_view_vector_from_screen_uv(uv_viewport);
+  vec3 N = normalize(normal_interp);
+
+  vec3 color = color_interp;
+
+#ifdef V3D_SHADING_TEXTURE_COLOR
+  color = workbench_image_color(uv_interp);
+#endif
+
+#ifdef V3D_LIGHTING_MATCAP
+  vec3 shaded_color = get_matcap_lighting(matcap_diffuse_tx, matcap_specular_tx, color, N, I);
+#endif
+
+#ifdef V3D_LIGHTING_STUDIO
+  vec3 shaded_color = get_world_lighting(color, _roughness, metallic, N, I);
+#endif
+
+#ifdef V3D_LIGHTING_FLAT
+  vec3 shaded_color = color;
+#endif
+
+  shaded_color *= get_shadow(N, forceShadowing);
+
+  /* Listing 4 */
+  float weight = calculate_transparent_weight() * alpha_interp;
+  transparentAccum = vec4(shaded_color * weight, alpha_interp);
+  revealageAccum = vec4(weight);
+
+  objectId = uint(object_id);
+}
+

@@ -1,0 +1,1457 @@
+[require]
+GLSL >= 4.30
+
+[vertex shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_VERTEX_SHADER
+#define USE_GPU_SHADER_CREATE_INFO
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. All rights reserved. */
+
+/** \file
+ * \ingroup gpu
+ *
+ * Glue definition to make shared declaration of struct & functions work in both C / C++ and GLSL.
+ * We use the same vector and matrix types as Blender C++. Some math functions are defined to use
+ * the float version to match the GLSL syntax.
+ * This file can be used for C & C++ code and the syntax used should follow the same rules.
+ * Some preprocessing is done by the GPU back-end to make it GLSL compatible.
+ *
+ * IMPORTANT:
+ * - Always use `u` suffix for enum values. GLSL do not support implicit cast.
+ * - Define all values. This is in order to simplify custom pre-processor code.
+ * - (C++ only) Always use `uint32_t` as underlying type (`enum eMyEnum : uint32_t`).
+ * - (C only) do NOT use the enum type inside UBO/SSBO structs and use `uint` instead.
+ * - Use float suffix by default for float literals to avoid double promotion in C++.
+ * - Pack one float or int after a vec3/ivec3 to fulfill alignment rules.
+ *
+ * NOTE: Due to alignment restriction and buggy drivers, do not try to use mat3 inside structs.
+ * NOTE: (UBO only) Do not use arrays of float. They are padded to arrays of vec4 and are not worth
+ * it. This does not apply to SSBO.
+ *
+ * IMPORTANT: Do not forget to align mat4, vec3 and vec4 to 16 bytes, and vec2 to 8 bytes.
+ *
+ * NOTE: You can use bool type using bool1 a int boolean type matching the GLSL type.
+ */
+
+#ifdef GPU_SHADER
+#  define BLI_STATIC_ASSERT_ALIGN(type_, align_)
+#  define BLI_STATIC_ASSERT_SIZE(type_, size_)
+#  define static
+#  define inline
+#  define cosf cos
+#  define sinf sin
+#  define tanf tan
+#  define acosf acos
+#  define asinf asin
+#  define atanf atan
+#  define floorf floor
+#  define ceilf ceil
+#  define sqrtf sqrt
+#  define expf exp
+
+#  define float2 vec2
+#  define float3 vec3
+#  define float4 vec4
+#  define float4x4 mat4
+#  define int2 ivec2
+#  define int3 ivec3
+#  define int4 ivec4
+#  define uint2 uvec2
+#  define uint3 uvec3
+#  define uint4 uvec4
+#  define bool1 bool
+#  define bool2 bvec2
+#  define bool3 bvec3
+#  define bool4 bvec4
+
+#else /* C / C++ */
+#  pragma once
+
+#  include  BLI_assert.h 
+
+#  ifdef __cplusplus
+#    include  BLI_float4x4.hh 
+#    include  BLI_math_vec_types.hh 
+using blender::float2;
+using blender::float3;
+using blender::float4;
+using blender::float4x4;
+using blender::int2;
+using blender::int3;
+using blender::int4;
+using blender::uint2;
+using blender::uint3;
+using blender::uint4;
+using bool1 = int;
+using bool2 = blender::int2;
+using bool3 = blender::int3;
+using bool4 = blender::int4;
+
+#  else /* C */
+typedef float float2[2];
+typedef float float3[3];
+typedef float float4[4];
+typedef float float4x4[4][4];
+typedef int int2[2];
+typedef int int3[2];
+typedef int int4[4];
+typedef uint uint2[2];
+typedef uint uint3[3];
+typedef uint uint4[4];
+typedef int bool1;
+typedef int bool2[2];
+typedef int bool3[2];
+typedef int bool4[4];
+#  endif
+
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+
+#  include  DNA_action_types.h 
+#  include  DNA_view3d_types.h 
+
+#  ifdef __cplusplus
+extern  C  {
+#  else
+typedef enum OVERLAY_GridBits OVERLAY_GridBits;
+#  endif
+typedef struct OVERLAY_GridData OVERLAY_GridData;
+#endif
+
+/* TODO(fclem): Should eventually become OVERLAY_BackgroundType.
+ * But there is no uint push constant functions at the moment. */
+#define BG_SOLID 0
+#define BG_GRADIENT 1
+#define BG_CHECKER 2
+#define BG_RADIAL 3
+#define BG_SOLID_CHECKER 4
+#define BG_MASK 5
+
+#define  OVERLAY_GridBits  uint
+const uint 
+  SHOW_AXIS_X = (1u << 0u),
+  SHOW_AXIS_Y = (1u << 1u),
+  SHOW_AXIS_Z = (1u << 2u),
+  SHOW_GRID = (1u << 3u),
+  PLANE_XY = (1u << 4u),
+  PLANE_XZ = (1u << 5u),
+  PLANE_YZ = (1u << 6u),
+  CLIP_ZPOS = (1u << 7u),
+  CLIP_ZNEG = (1u << 8u),
+  GRID_BACK = (1u << 9u),
+  GRID_CAMERA = (1u << 10u),
+  PLANE_IMAGE = (1u << 11u),
+  CUSTOM_GRID = (1u << 12u);
+
+/* Match: #SI_GRID_STEPS_LEN */
+#define OVERLAY_GRID_STEPS_LEN 8
+
+struct OVERLAY_GridData {
+  float4 steps[OVERLAY_GRID_STEPS_LEN]; /* float arrays are padded to float4 in std130. */
+  float4 size;                          /* float3 padded to float4. */
+  float distance;
+  float line_size;
+  float zoom_factor; /* Only for UV editor */
+  float _pad0;
+};
+BLI_STATIC_ASSERT_ALIGN(OVERLAY_GridData, 16)
+
+#ifdef GPU_SHADER
+/* Keep the same values as in `draw_cache_imp_curve.c` */
+#  define ACTIVE_NURB (1 << 2)
+#  define BEZIER_HANDLE (1 << 3)
+#  define EVEN_U_BIT (1 << 4)
+#  define COLOR_SHIFT 5
+
+/* Keep the same value in `handle_display` in `DNA_view3d_types.h` */
+#  define CURVE_HANDLE_SELECTED 0
+#  define CURVE_HANDLE_ALL 1
+
+#  define GP_EDIT_POINT_SELECTED 1u  /* 1 << 0 */
+#  define GP_EDIT_STROKE_SELECTED 2u /* 1 << 1 */
+#  define GP_EDIT_MULTIFRAME 4u      /* 1 << 2 */
+#  define GP_EDIT_STROKE_START 8u    /* 1 << 3 */
+#  define GP_EDIT_STROKE_END 16u     /* 1 << 4 */
+#  define GP_EDIT_POINT_DIMMED 32u   /* 1 << 5 */
+
+#  define MOTIONPATH_VERT_SEL (1 << 0)
+#  define MOTIONPATH_VERT_KEY (1 << 1)
+
+#else
+/* TODO(fclem): Find a better way to share enums/defines from DNA files with GLSL. */
+BLI_STATIC_ASSERT(CURVE_HANDLE_SELECTED == 0,  Ensure value is sync );
+BLI_STATIC_ASSERT(CURVE_HANDLE_ALL == 1,  Ensure value is sync );
+BLI_STATIC_ASSERT(MOTIONPATH_VERT_SEL == (1 << 0),  Ensure value is sync );
+BLI_STATIC_ASSERT(MOTIONPATH_VERT_KEY == (1 << 1),  Ensure value is sync );
+#endif
+
+#ifndef GPU_SHADER
+#  ifdef __cplusplus
+}
+#  endif
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. */
+
+/** \file
+ * \ingroup draw
+ */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+
+typedef struct GlobalsUboStorage GlobalsUboStorage;
+#endif
+
+/* Future Plan: These globals were once shared between multiple overlay engines. But now that they
+ * have been merged into one engine, there is no reasons to keep these globals out of the overlay
+ * engine. */
+
+#define UBO_FIRST_COLOR color_wire
+#define UBO_LAST_COLOR color_uv_shadow
+
+/* Used as ubo but colors can be directly referenced as well */
+/* NOTE: Also keep all color as vec4 and between #UBO_FIRST_COLOR and #UBO_LAST_COLOR. */
+struct GlobalsUboStorage {
+  /* UBOs data needs to be 16 byte aligned (size of vec4) */
+  float4 color_wire;
+  float4 color_wire_edit;
+  float4 color_active;
+  float4 color_select;
+  float4 color_library_select;
+  float4 color_library;
+  float4 color_transform;
+  float4 color_light;
+  float4 color_speaker;
+  float4 color_camera;
+  float4 color_camera_path;
+  float4 color_empty;
+  float4 color_vertex;
+  float4 color_vertex_select;
+  float4 color_vertex_unreferenced;
+  float4 color_vertex_missing_data;
+  float4 color_edit_mesh_active;
+  float4 color_edge_select;
+  float4 color_edge_seam;
+  float4 color_edge_sharp;
+  float4 color_edge_crease;
+  float4 color_edge_bweight;
+  float4 color_edge_face_select;
+  float4 color_edge_freestyle;
+  float4 color_face;
+  float4 color_face_select;
+  float4 color_face_freestyle;
+  float4 color_gpencil_vertex;
+  float4 color_gpencil_vertex_select;
+  float4 color_normal;
+  float4 color_vnormal;
+  float4 color_lnormal;
+  float4 color_facedot;
+  float4 color_skinroot;
+
+  float4 color_deselect;
+  float4 color_outline;
+  float4 color_light_no_alpha;
+
+  float4 color_background;
+  float4 color_background_gradient;
+  float4 color_checker_primary;
+  float4 color_checker_secondary;
+  float4 color_clipping_border;
+  float4 color_edit_mesh_middle;
+
+  float4 color_handle_free;
+  float4 color_handle_auto;
+  float4 color_handle_vect;
+  float4 color_handle_align;
+  float4 color_handle_autoclamp;
+  float4 color_handle_sel_free;
+  float4 color_handle_sel_auto;
+  float4 color_handle_sel_vect;
+  float4 color_handle_sel_align;
+  float4 color_handle_sel_autoclamp;
+  float4 color_nurb_uline;
+  float4 color_nurb_vline;
+  float4 color_nurb_sel_uline;
+  float4 color_nurb_sel_vline;
+  float4 color_active_spline;
+
+  float4 color_bone_pose;
+  float4 color_bone_pose_active;
+  float4 color_bone_pose_active_unsel;
+  float4 color_bone_pose_constraint;
+  float4 color_bone_pose_ik;
+  float4 color_bone_pose_spline_ik;
+  float4 color_bone_pose_target;
+  float4 color_bone_solid;
+  float4 color_bone_locked;
+  float4 color_bone_active;
+  float4 color_bone_active_unsel;
+  float4 color_bone_select;
+  float4 color_bone_ik_line;
+  float4 color_bone_ik_line_no_target;
+  float4 color_bone_ik_line_spline;
+
+  float4 color_text;
+  float4 color_text_hi;
+
+  float4 color_bundle_solid;
+
+  float4 color_mball_radius;
+  float4 color_mball_radius_select;
+  float4 color_mball_stiffness;
+  float4 color_mball_stiffness_select;
+
+  float4 color_current_frame;
+
+  float4 color_grid;
+  float4 color_grid_emphasis;
+  float4 color_grid_axis_x;
+  float4 color_grid_axis_y;
+  float4 color_grid_axis_z;
+
+  float4 color_face_back;
+  float4 color_face_front;
+
+  float4 color_uv_shadow;
+
+  /* NOTE: Put all color before #UBO_LAST_COLOR. */
+  float4 screen_vecs[2]; /* Padded as vec4. */
+  float4 size_viewport;  /* Packed as vec4. */
+
+  /* Pack individual float at the end of the buffer to avoid alignment errors */
+  float size_pixel, pixel_fac;
+  float size_object_center, size_light_center, size_light_circle, size_light_circle_shadow;
+  float size_vertex, size_edge, size_edge_fix, size_face_dot;
+  float size_checker;
+  float size_vertex_gpencil;
+};
+BLI_STATIC_ASSERT_ALIGN(GlobalsUboStorage, 16)
+
+#ifdef GPU_SHADER
+/* Keep compatibility_with old global scope syntax. */
+/* TODO(@fclem) Mass rename and remove the camel case. */
+#  define colorWire globalsBlock.color_wire
+#  define colorWireEdit globalsBlock.color_wire_edit
+#  define colorActive globalsBlock.color_active
+#  define colorSelect globalsBlock.color_select
+#  define colorLibrarySelect globalsBlock.color_library_select
+#  define colorLibrary globalsBlock.color_library
+#  define colorTransform globalsBlock.color_transform
+#  define colorLight globalsBlock.color_light
+#  define colorSpeaker globalsBlock.color_speaker
+#  define colorCamera globalsBlock.color_camera
+#  define colorCameraPath globalsBlock.color_camera_path
+#  define colorEmpty globalsBlock.color_empty
+#  define colorVertex globalsBlock.color_vertex
+#  define colorVertexSelect globalsBlock.color_vertex_select
+#  define colorVertexUnreferenced globalsBlock.color_vertex_unreferenced
+#  define colorVertexMissingData globalsBlock.color_vertex_missing_data
+#  define colorEditMeshActive globalsBlock.color_edit_mesh_active
+#  define colorEdgeSelect globalsBlock.color_edge_select
+#  define colorEdgeSeam globalsBlock.color_edge_seam
+#  define colorEdgeSharp globalsBlock.color_edge_sharp
+#  define colorEdgeCrease globalsBlock.color_edge_crease
+#  define colorEdgeBWeight globalsBlock.color_edge_bweight
+#  define colorEdgeFaceSelect globalsBlock.color_edge_face_select
+#  define colorEdgeFreestyle globalsBlock.color_edge_freestyle
+#  define colorFace globalsBlock.color_face
+#  define colorFaceSelect globalsBlock.color_face_select
+#  define colorFaceFreestyle globalsBlock.color_face_freestyle
+#  define colorGpencilVertex globalsBlock.color_gpencil_vertex
+#  define colorGpencilVertexSelect globalsBlock.color_gpencil_vertex_select
+#  define colorNormal globalsBlock.color_normal
+#  define colorVNormal globalsBlock.color_vnormal
+#  define colorLNormal globalsBlock.color_lnormal
+#  define colorFaceDot globalsBlock.color_facedot
+#  define colorSkinRoot globalsBlock.color_skinroot
+#  define colorDeselect globalsBlock.color_deselect
+#  define colorOutline globalsBlock.color_outline
+#  define colorLightNoAlpha globalsBlock.color_light_no_alpha
+#  define colorBackground globalsBlock.color_background
+#  define colorBackgroundGradient globalsBlock.color_background_gradient
+#  define colorCheckerPrimary globalsBlock.color_checker_primary
+#  define colorCheckerSecondary globalsBlock.color_checker_secondary
+#  define colorClippingBorder globalsBlock.color_clipping_border
+#  define colorEditMeshMiddle globalsBlock.color_edit_mesh_middle
+#  define colorHandleFree globalsBlock.color_handle_free
+#  define colorHandleAuto globalsBlock.color_handle_auto
+#  define colorHandleVect globalsBlock.color_handle_vect
+#  define colorHandleAlign globalsBlock.color_handle_align
+#  define colorHandleAutoclamp globalsBlock.color_handle_autoclamp
+#  define colorHandleSelFree globalsBlock.color_handle_sel_free
+#  define colorHandleSelAuto globalsBlock.color_handle_sel_auto
+#  define colorHandleSelVect globalsBlock.color_handle_sel_vect
+#  define colorHandleSelAlign globalsBlock.color_handle_sel_align
+#  define colorHandleSelAutoclamp globalsBlock.color_handle_sel_autoclamp
+#  define colorNurbUline globalsBlock.color_nurb_uline
+#  define colorNurbVline globalsBlock.color_nurb_vline
+#  define colorNurbSelUline globalsBlock.color_nurb_sel_uline
+#  define colorNurbSelVline globalsBlock.color_nurb_sel_vline
+#  define colorActiveSpline globalsBlock.color_active_spline
+#  define colorBonePose globalsBlock.color_bone_pose
+#  define colorBonePoseActive globalsBlock.color_bone_pose_active
+#  define colorBonePoseActiveUnsel globalsBlock.color_bone_pose_active_unsel
+#  define colorBonePoseConstraint globalsBlock.color_bone_pose_constraint
+#  define colorBonePoseIK globalsBlock.color_bone_pose_ik
+#  define colorBonePoseSplineIK globalsBlock.color_bone_pose_spline_ik
+#  define colorBonePoseTarget globalsBlock.color_bone_pose_target
+#  define colorBoneSolid globalsBlock.color_bone_solid
+#  define colorBoneLocked globalsBlock.color_bone_locked
+#  define colorBoneActive globalsBlock.color_bone_active
+#  define colorBoneActiveUnsel globalsBlock.color_bone_active_unsel
+#  define colorBoneSelect globalsBlock.color_bone_select
+#  define colorBoneIKLine globalsBlock.color_bone_ik_line
+#  define colorBoneIKLineNoTarget globalsBlock.color_bone_ik_line_no_target
+#  define colorBoneIKLineSpline globalsBlock.color_bone_ik_line_spline
+#  define colorText globalsBlock.color_text
+#  define colorTextHi globalsBlock.color_text_hi
+#  define colorBundleSolid globalsBlock.color_bundle_solid
+#  define colorMballRadius globalsBlock.color_mball_radius
+#  define colorMballRadiusSelect globalsBlock.color_mball_radius_select
+#  define colorMballStiffness globalsBlock.color_mball_stiffness
+#  define colorMballStiffnessSelect globalsBlock.color_mball_stiffness_select
+#  define colorCurrentFrame globalsBlock.color_current_frame
+#  define colorGrid globalsBlock.color_grid
+#  define colorGridEmphasis globalsBlock.color_grid_emphasis
+#  define colorGridAxisX globalsBlock.color_grid_axis_x
+#  define colorGridAxisY globalsBlock.color_grid_axis_y
+#  define colorGridAxisZ globalsBlock.color_grid_axis_z
+#  define colorFaceBack globalsBlock.color_face_back
+#  define colorFaceFront globalsBlock.color_face_front
+#  define colorUVShadow globalsBlock.color_uv_shadow
+#  define screenVecs globalsBlock.screen_vecs
+#  define sizeViewport globalsBlock.size_viewport.xy
+#  define sizePixel globalsBlock.size_pixel
+#  define pixelFac globalsBlock.pixel_fac
+#  define sizeObjectCenter globalsBlock.size_object_center
+#  define sizeLightCenter globalsBlock.size_light_center
+#  define sizeLightCircle globalsBlock.size_light_circle
+#  define sizeLightCircleShadow globalsBlock.size_light_circle_shadow
+#  define sizeVertex globalsBlock.size_vertex
+#  define sizeEdge globalsBlock.size_edge
+#  define sizeEdgeFix globalsBlock.size_edge_fix
+#  define sizeFaceDot globalsBlock.size_face_dot
+#  define sizeChecker globalsBlock.size_checker
+#  define sizeVertexGpencil globalsBlock.size_vertex_gpencil
+#endif
+
+/* See: 'draw_cache_impl.h' for matching includes. */
+#define VERT_GPENCIL_BEZT_HANDLE (1 << 30)
+/* data[0] (1st byte flags) */
+#define FACE_ACTIVE (1 << 0)
+#define FACE_SELECTED (1 << 1)
+#define FACE_FREESTYLE (1 << 2)
+#define VERT_UV_SELECT (1 << 3)
+#define VERT_UV_PINNED (1 << 4)
+#define EDGE_UV_SELECT (1 << 5)
+#define FACE_UV_ACTIVE (1 << 6)
+#define FACE_UV_SELECT (1 << 7)
+/* data[1] (2st byte flags) */
+#define VERT_ACTIVE (1 << 0)
+#define VERT_SELECTED (1 << 1)
+#define VERT_SELECTED_BEZT_HANDLE (1 << 2)
+#define EDGE_ACTIVE (1 << 3)
+#define EDGE_SELECTED (1 << 4)
+#define EDGE_SEAM (1 << 5)
+#define EDGE_SHARP (1 << 6)
+#define EDGE_FREESTYLE (1 << 7)
+
+#define COMMON_GLOBALS_LIB
+
+/* Pass Resources. */
+layout(binding = 0) uniform sampler2D colorBuffer;
+layout(binding = 1) uniform sampler2D depthBuffer;
+layout(binding = 7, std140) uniform globalsBlock { GlobalsUboStorage _globalsBlock; };
+#define globalsBlock (_globalsBlock)
+
+/* Batch Resources. */
+
+/* Push Constants. */
+uniform int bgType;
+uniform vec4 colorOverride;
+
+
+/* Inputs. */
+
+/* Interfaces. */
+out fullscreen_iface{
+  smooth vec4 uvcoordsvar;
+};
+
+
+#ifndef USE_GPU_SHADER_CREATE_INFO
+out vec4 uvcoordsvar;
+#endif
+
+void main()
+{
+  int v = gl_VertexID % 3;
+  float x = -1.0 + float((v & 1) << 2);
+  float y = -1.0 + float((v & 2) << 1);
+  gl_Position = vec4(x, y, 1.0, 1.0);
+  uvcoordsvar = vec4((gl_Position.xy + 1.0) * 0.5, 0.0, 0.0);
+}
+
+[fragment shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_FRAGMENT_SHADER
+#define USE_GPU_SHADER_CREATE_INFO
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. All rights reserved. */
+
+/** \file
+ * \ingroup gpu
+ *
+ * Glue definition to make shared declaration of struct & functions work in both C / C++ and GLSL.
+ * We use the same vector and matrix types as Blender C++. Some math functions are defined to use
+ * the float version to match the GLSL syntax.
+ * This file can be used for C & C++ code and the syntax used should follow the same rules.
+ * Some preprocessing is done by the GPU back-end to make it GLSL compatible.
+ *
+ * IMPORTANT:
+ * - Always use `u` suffix for enum values. GLSL do not support implicit cast.
+ * - Define all values. This is in order to simplify custom pre-processor code.
+ * - (C++ only) Always use `uint32_t` as underlying type (`enum eMyEnum : uint32_t`).
+ * - (C only) do NOT use the enum type inside UBO/SSBO structs and use `uint` instead.
+ * - Use float suffix by default for float literals to avoid double promotion in C++.
+ * - Pack one float or int after a vec3/ivec3 to fulfill alignment rules.
+ *
+ * NOTE: Due to alignment restriction and buggy drivers, do not try to use mat3 inside structs.
+ * NOTE: (UBO only) Do not use arrays of float. They are padded to arrays of vec4 and are not worth
+ * it. This does not apply to SSBO.
+ *
+ * IMPORTANT: Do not forget to align mat4, vec3 and vec4 to 16 bytes, and vec2 to 8 bytes.
+ *
+ * NOTE: You can use bool type using bool1 a int boolean type matching the GLSL type.
+ */
+
+#ifdef GPU_SHADER
+#  define BLI_STATIC_ASSERT_ALIGN(type_, align_)
+#  define BLI_STATIC_ASSERT_SIZE(type_, size_)
+#  define static
+#  define inline
+#  define cosf cos
+#  define sinf sin
+#  define tanf tan
+#  define acosf acos
+#  define asinf asin
+#  define atanf atan
+#  define floorf floor
+#  define ceilf ceil
+#  define sqrtf sqrt
+#  define expf exp
+
+#  define float2 vec2
+#  define float3 vec3
+#  define float4 vec4
+#  define float4x4 mat4
+#  define int2 ivec2
+#  define int3 ivec3
+#  define int4 ivec4
+#  define uint2 uvec2
+#  define uint3 uvec3
+#  define uint4 uvec4
+#  define bool1 bool
+#  define bool2 bvec2
+#  define bool3 bvec3
+#  define bool4 bvec4
+
+#else /* C / C++ */
+#  pragma once
+
+#  include  BLI_assert.h 
+
+#  ifdef __cplusplus
+#    include  BLI_float4x4.hh 
+#    include  BLI_math_vec_types.hh 
+using blender::float2;
+using blender::float3;
+using blender::float4;
+using blender::float4x4;
+using blender::int2;
+using blender::int3;
+using blender::int4;
+using blender::uint2;
+using blender::uint3;
+using blender::uint4;
+using bool1 = int;
+using bool2 = blender::int2;
+using bool3 = blender::int3;
+using bool4 = blender::int4;
+
+#  else /* C */
+typedef float float2[2];
+typedef float float3[3];
+typedef float float4[4];
+typedef float float4x4[4][4];
+typedef int int2[2];
+typedef int int3[2];
+typedef int int4[4];
+typedef uint uint2[2];
+typedef uint uint3[3];
+typedef uint uint4[4];
+typedef int bool1;
+typedef int bool2[2];
+typedef int bool3[2];
+typedef int bool4[4];
+#  endif
+
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+
+#  include  DNA_action_types.h 
+#  include  DNA_view3d_types.h 
+
+#  ifdef __cplusplus
+extern  C  {
+#  else
+typedef enum OVERLAY_GridBits OVERLAY_GridBits;
+#  endif
+typedef struct OVERLAY_GridData OVERLAY_GridData;
+#endif
+
+/* TODO(fclem): Should eventually become OVERLAY_BackgroundType.
+ * But there is no uint push constant functions at the moment. */
+#define BG_SOLID 0
+#define BG_GRADIENT 1
+#define BG_CHECKER 2
+#define BG_RADIAL 3
+#define BG_SOLID_CHECKER 4
+#define BG_MASK 5
+
+#define  OVERLAY_GridBits  uint
+const uint 
+  SHOW_AXIS_X = (1u << 0u),
+  SHOW_AXIS_Y = (1u << 1u),
+  SHOW_AXIS_Z = (1u << 2u),
+  SHOW_GRID = (1u << 3u),
+  PLANE_XY = (1u << 4u),
+  PLANE_XZ = (1u << 5u),
+  PLANE_YZ = (1u << 6u),
+  CLIP_ZPOS = (1u << 7u),
+  CLIP_ZNEG = (1u << 8u),
+  GRID_BACK = (1u << 9u),
+  GRID_CAMERA = (1u << 10u),
+  PLANE_IMAGE = (1u << 11u),
+  CUSTOM_GRID = (1u << 12u);
+
+/* Match: #SI_GRID_STEPS_LEN */
+#define OVERLAY_GRID_STEPS_LEN 8
+
+struct OVERLAY_GridData {
+  float4 steps[OVERLAY_GRID_STEPS_LEN]; /* float arrays are padded to float4 in std130. */
+  float4 size;                          /* float3 padded to float4. */
+  float distance;
+  float line_size;
+  float zoom_factor; /* Only for UV editor */
+  float _pad0;
+};
+BLI_STATIC_ASSERT_ALIGN(OVERLAY_GridData, 16)
+
+#ifdef GPU_SHADER
+/* Keep the same values as in `draw_cache_imp_curve.c` */
+#  define ACTIVE_NURB (1 << 2)
+#  define BEZIER_HANDLE (1 << 3)
+#  define EVEN_U_BIT (1 << 4)
+#  define COLOR_SHIFT 5
+
+/* Keep the same value in `handle_display` in `DNA_view3d_types.h` */
+#  define CURVE_HANDLE_SELECTED 0
+#  define CURVE_HANDLE_ALL 1
+
+#  define GP_EDIT_POINT_SELECTED 1u  /* 1 << 0 */
+#  define GP_EDIT_STROKE_SELECTED 2u /* 1 << 1 */
+#  define GP_EDIT_MULTIFRAME 4u      /* 1 << 2 */
+#  define GP_EDIT_STROKE_START 8u    /* 1 << 3 */
+#  define GP_EDIT_STROKE_END 16u     /* 1 << 4 */
+#  define GP_EDIT_POINT_DIMMED 32u   /* 1 << 5 */
+
+#  define MOTIONPATH_VERT_SEL (1 << 0)
+#  define MOTIONPATH_VERT_KEY (1 << 1)
+
+#else
+/* TODO(fclem): Find a better way to share enums/defines from DNA files with GLSL. */
+BLI_STATIC_ASSERT(CURVE_HANDLE_SELECTED == 0,  Ensure value is sync );
+BLI_STATIC_ASSERT(CURVE_HANDLE_ALL == 1,  Ensure value is sync );
+BLI_STATIC_ASSERT(MOTIONPATH_VERT_SEL == (1 << 0),  Ensure value is sync );
+BLI_STATIC_ASSERT(MOTIONPATH_VERT_KEY == (1 << 1),  Ensure value is sync );
+#endif
+
+#ifndef GPU_SHADER
+#  ifdef __cplusplus
+}
+#  endif
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. */
+
+/** \file
+ * \ingroup draw
+ */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+
+typedef struct GlobalsUboStorage GlobalsUboStorage;
+#endif
+
+/* Future Plan: These globals were once shared between multiple overlay engines. But now that they
+ * have been merged into one engine, there is no reasons to keep these globals out of the overlay
+ * engine. */
+
+#define UBO_FIRST_COLOR color_wire
+#define UBO_LAST_COLOR color_uv_shadow
+
+/* Used as ubo but colors can be directly referenced as well */
+/* NOTE: Also keep all color as vec4 and between #UBO_FIRST_COLOR and #UBO_LAST_COLOR. */
+struct GlobalsUboStorage {
+  /* UBOs data needs to be 16 byte aligned (size of vec4) */
+  float4 color_wire;
+  float4 color_wire_edit;
+  float4 color_active;
+  float4 color_select;
+  float4 color_library_select;
+  float4 color_library;
+  float4 color_transform;
+  float4 color_light;
+  float4 color_speaker;
+  float4 color_camera;
+  float4 color_camera_path;
+  float4 color_empty;
+  float4 color_vertex;
+  float4 color_vertex_select;
+  float4 color_vertex_unreferenced;
+  float4 color_vertex_missing_data;
+  float4 color_edit_mesh_active;
+  float4 color_edge_select;
+  float4 color_edge_seam;
+  float4 color_edge_sharp;
+  float4 color_edge_crease;
+  float4 color_edge_bweight;
+  float4 color_edge_face_select;
+  float4 color_edge_freestyle;
+  float4 color_face;
+  float4 color_face_select;
+  float4 color_face_freestyle;
+  float4 color_gpencil_vertex;
+  float4 color_gpencil_vertex_select;
+  float4 color_normal;
+  float4 color_vnormal;
+  float4 color_lnormal;
+  float4 color_facedot;
+  float4 color_skinroot;
+
+  float4 color_deselect;
+  float4 color_outline;
+  float4 color_light_no_alpha;
+
+  float4 color_background;
+  float4 color_background_gradient;
+  float4 color_checker_primary;
+  float4 color_checker_secondary;
+  float4 color_clipping_border;
+  float4 color_edit_mesh_middle;
+
+  float4 color_handle_free;
+  float4 color_handle_auto;
+  float4 color_handle_vect;
+  float4 color_handle_align;
+  float4 color_handle_autoclamp;
+  float4 color_handle_sel_free;
+  float4 color_handle_sel_auto;
+  float4 color_handle_sel_vect;
+  float4 color_handle_sel_align;
+  float4 color_handle_sel_autoclamp;
+  float4 color_nurb_uline;
+  float4 color_nurb_vline;
+  float4 color_nurb_sel_uline;
+  float4 color_nurb_sel_vline;
+  float4 color_active_spline;
+
+  float4 color_bone_pose;
+  float4 color_bone_pose_active;
+  float4 color_bone_pose_active_unsel;
+  float4 color_bone_pose_constraint;
+  float4 color_bone_pose_ik;
+  float4 color_bone_pose_spline_ik;
+  float4 color_bone_pose_target;
+  float4 color_bone_solid;
+  float4 color_bone_locked;
+  float4 color_bone_active;
+  float4 color_bone_active_unsel;
+  float4 color_bone_select;
+  float4 color_bone_ik_line;
+  float4 color_bone_ik_line_no_target;
+  float4 color_bone_ik_line_spline;
+
+  float4 color_text;
+  float4 color_text_hi;
+
+  float4 color_bundle_solid;
+
+  float4 color_mball_radius;
+  float4 color_mball_radius_select;
+  float4 color_mball_stiffness;
+  float4 color_mball_stiffness_select;
+
+  float4 color_current_frame;
+
+  float4 color_grid;
+  float4 color_grid_emphasis;
+  float4 color_grid_axis_x;
+  float4 color_grid_axis_y;
+  float4 color_grid_axis_z;
+
+  float4 color_face_back;
+  float4 color_face_front;
+
+  float4 color_uv_shadow;
+
+  /* NOTE: Put all color before #UBO_LAST_COLOR. */
+  float4 screen_vecs[2]; /* Padded as vec4. */
+  float4 size_viewport;  /* Packed as vec4. */
+
+  /* Pack individual float at the end of the buffer to avoid alignment errors */
+  float size_pixel, pixel_fac;
+  float size_object_center, size_light_center, size_light_circle, size_light_circle_shadow;
+  float size_vertex, size_edge, size_edge_fix, size_face_dot;
+  float size_checker;
+  float size_vertex_gpencil;
+};
+BLI_STATIC_ASSERT_ALIGN(GlobalsUboStorage, 16)
+
+#ifdef GPU_SHADER
+/* Keep compatibility_with old global scope syntax. */
+/* TODO(@fclem) Mass rename and remove the camel case. */
+#  define colorWire globalsBlock.color_wire
+#  define colorWireEdit globalsBlock.color_wire_edit
+#  define colorActive globalsBlock.color_active
+#  define colorSelect globalsBlock.color_select
+#  define colorLibrarySelect globalsBlock.color_library_select
+#  define colorLibrary globalsBlock.color_library
+#  define colorTransform globalsBlock.color_transform
+#  define colorLight globalsBlock.color_light
+#  define colorSpeaker globalsBlock.color_speaker
+#  define colorCamera globalsBlock.color_camera
+#  define colorCameraPath globalsBlock.color_camera_path
+#  define colorEmpty globalsBlock.color_empty
+#  define colorVertex globalsBlock.color_vertex
+#  define colorVertexSelect globalsBlock.color_vertex_select
+#  define colorVertexUnreferenced globalsBlock.color_vertex_unreferenced
+#  define colorVertexMissingData globalsBlock.color_vertex_missing_data
+#  define colorEditMeshActive globalsBlock.color_edit_mesh_active
+#  define colorEdgeSelect globalsBlock.color_edge_select
+#  define colorEdgeSeam globalsBlock.color_edge_seam
+#  define colorEdgeSharp globalsBlock.color_edge_sharp
+#  define colorEdgeCrease globalsBlock.color_edge_crease
+#  define colorEdgeBWeight globalsBlock.color_edge_bweight
+#  define colorEdgeFaceSelect globalsBlock.color_edge_face_select
+#  define colorEdgeFreestyle globalsBlock.color_edge_freestyle
+#  define colorFace globalsBlock.color_face
+#  define colorFaceSelect globalsBlock.color_face_select
+#  define colorFaceFreestyle globalsBlock.color_face_freestyle
+#  define colorGpencilVertex globalsBlock.color_gpencil_vertex
+#  define colorGpencilVertexSelect globalsBlock.color_gpencil_vertex_select
+#  define colorNormal globalsBlock.color_normal
+#  define colorVNormal globalsBlock.color_vnormal
+#  define colorLNormal globalsBlock.color_lnormal
+#  define colorFaceDot globalsBlock.color_facedot
+#  define colorSkinRoot globalsBlock.color_skinroot
+#  define colorDeselect globalsBlock.color_deselect
+#  define colorOutline globalsBlock.color_outline
+#  define colorLightNoAlpha globalsBlock.color_light_no_alpha
+#  define colorBackground globalsBlock.color_background
+#  define colorBackgroundGradient globalsBlock.color_background_gradient
+#  define colorCheckerPrimary globalsBlock.color_checker_primary
+#  define colorCheckerSecondary globalsBlock.color_checker_secondary
+#  define colorClippingBorder globalsBlock.color_clipping_border
+#  define colorEditMeshMiddle globalsBlock.color_edit_mesh_middle
+#  define colorHandleFree globalsBlock.color_handle_free
+#  define colorHandleAuto globalsBlock.color_handle_auto
+#  define colorHandleVect globalsBlock.color_handle_vect
+#  define colorHandleAlign globalsBlock.color_handle_align
+#  define colorHandleAutoclamp globalsBlock.color_handle_autoclamp
+#  define colorHandleSelFree globalsBlock.color_handle_sel_free
+#  define colorHandleSelAuto globalsBlock.color_handle_sel_auto
+#  define colorHandleSelVect globalsBlock.color_handle_sel_vect
+#  define colorHandleSelAlign globalsBlock.color_handle_sel_align
+#  define colorHandleSelAutoclamp globalsBlock.color_handle_sel_autoclamp
+#  define colorNurbUline globalsBlock.color_nurb_uline
+#  define colorNurbVline globalsBlock.color_nurb_vline
+#  define colorNurbSelUline globalsBlock.color_nurb_sel_uline
+#  define colorNurbSelVline globalsBlock.color_nurb_sel_vline
+#  define colorActiveSpline globalsBlock.color_active_spline
+#  define colorBonePose globalsBlock.color_bone_pose
+#  define colorBonePoseActive globalsBlock.color_bone_pose_active
+#  define colorBonePoseActiveUnsel globalsBlock.color_bone_pose_active_unsel
+#  define colorBonePoseConstraint globalsBlock.color_bone_pose_constraint
+#  define colorBonePoseIK globalsBlock.color_bone_pose_ik
+#  define colorBonePoseSplineIK globalsBlock.color_bone_pose_spline_ik
+#  define colorBonePoseTarget globalsBlock.color_bone_pose_target
+#  define colorBoneSolid globalsBlock.color_bone_solid
+#  define colorBoneLocked globalsBlock.color_bone_locked
+#  define colorBoneActive globalsBlock.color_bone_active
+#  define colorBoneActiveUnsel globalsBlock.color_bone_active_unsel
+#  define colorBoneSelect globalsBlock.color_bone_select
+#  define colorBoneIKLine globalsBlock.color_bone_ik_line
+#  define colorBoneIKLineNoTarget globalsBlock.color_bone_ik_line_no_target
+#  define colorBoneIKLineSpline globalsBlock.color_bone_ik_line_spline
+#  define colorText globalsBlock.color_text
+#  define colorTextHi globalsBlock.color_text_hi
+#  define colorBundleSolid globalsBlock.color_bundle_solid
+#  define colorMballRadius globalsBlock.color_mball_radius
+#  define colorMballRadiusSelect globalsBlock.color_mball_radius_select
+#  define colorMballStiffness globalsBlock.color_mball_stiffness
+#  define colorMballStiffnessSelect globalsBlock.color_mball_stiffness_select
+#  define colorCurrentFrame globalsBlock.color_current_frame
+#  define colorGrid globalsBlock.color_grid
+#  define colorGridEmphasis globalsBlock.color_grid_emphasis
+#  define colorGridAxisX globalsBlock.color_grid_axis_x
+#  define colorGridAxisY globalsBlock.color_grid_axis_y
+#  define colorGridAxisZ globalsBlock.color_grid_axis_z
+#  define colorFaceBack globalsBlock.color_face_back
+#  define colorFaceFront globalsBlock.color_face_front
+#  define colorUVShadow globalsBlock.color_uv_shadow
+#  define screenVecs globalsBlock.screen_vecs
+#  define sizeViewport globalsBlock.size_viewport.xy
+#  define sizePixel globalsBlock.size_pixel
+#  define pixelFac globalsBlock.pixel_fac
+#  define sizeObjectCenter globalsBlock.size_object_center
+#  define sizeLightCenter globalsBlock.size_light_center
+#  define sizeLightCircle globalsBlock.size_light_circle
+#  define sizeLightCircleShadow globalsBlock.size_light_circle_shadow
+#  define sizeVertex globalsBlock.size_vertex
+#  define sizeEdge globalsBlock.size_edge
+#  define sizeEdgeFix globalsBlock.size_edge_fix
+#  define sizeFaceDot globalsBlock.size_face_dot
+#  define sizeChecker globalsBlock.size_checker
+#  define sizeVertexGpencil globalsBlock.size_vertex_gpencil
+#endif
+
+/* See: 'draw_cache_impl.h' for matching includes. */
+#define VERT_GPENCIL_BEZT_HANDLE (1 << 30)
+/* data[0] (1st byte flags) */
+#define FACE_ACTIVE (1 << 0)
+#define FACE_SELECTED (1 << 1)
+#define FACE_FREESTYLE (1 << 2)
+#define VERT_UV_SELECT (1 << 3)
+#define VERT_UV_PINNED (1 << 4)
+#define EDGE_UV_SELECT (1 << 5)
+#define FACE_UV_ACTIVE (1 << 6)
+#define FACE_UV_SELECT (1 << 7)
+/* data[1] (2st byte flags) */
+#define VERT_ACTIVE (1 << 0)
+#define VERT_SELECTED (1 << 1)
+#define VERT_SELECTED_BEZT_HANDLE (1 << 2)
+#define EDGE_ACTIVE (1 << 3)
+#define EDGE_SELECTED (1 << 4)
+#define EDGE_SEAM (1 << 5)
+#define EDGE_SHARP (1 << 6)
+#define EDGE_FREESTYLE (1 << 7)
+
+#define COMMON_GLOBALS_LIB
+
+/* Pass Resources. */
+layout(binding = 0) uniform sampler2D colorBuffer;
+layout(binding = 1) uniform sampler2D depthBuffer;
+layout(binding = 7, std140) uniform globalsBlock { GlobalsUboStorage _globalsBlock; };
+#define globalsBlock (_globalsBlock)
+
+/* Batch Resources. */
+
+/* Push Constants. */
+uniform int bgType;
+uniform vec4 colorOverride;
+
+
+/* Interfaces. */
+in fullscreen_iface{
+  smooth vec4 uvcoordsvar;
+};
+layout(depth_any) out float gl_FragDepth;
+
+/* Outputs. */
+layout(location = 0) out vec4 fragColor;
+
+
+/* WORKAROUND: to guard against double include in EEVEE. */
+#ifndef COMMON_MATH_LIB_GLSL
+#define COMMON_MATH_LIB_GLSL
+
+/* ---------------------------------------------------------------------- */
+/** \name Common Math Utilities
+ * \{ */
+
+#define M_PI 3.14159265358979323846      /* pi */
+#define M_2PI 6.28318530717958647692     /* 2*pi */
+#define M_PI_2 1.57079632679489661923    /* pi/2 */
+#define M_PI_4 0.78539816339744830962    /* pi/4 */
+#define M_1_PI 0.318309886183790671538   /* 1/pi */
+#define M_1_2PI 0.159154943091895335768  /* 1/(2*pi) */
+#define M_1_PI2 0.101321183642337771443  /* 1/(pi^2) */
+#define M_SQRT2 1.41421356237309504880   /* sqrt(2) */
+#define M_SQRT1_2 0.70710678118654752440 /* 1/sqrt(2) */
+#define FLT_MAX 3.402823e+38
+
+vec3 mul(mat3 m, vec3 v)
+{
+  return m * v;
+}
+mat3 mul(mat3 m1, mat3 m2)
+{
+  return m1 * m2;
+}
+vec3 transform_direction(mat4 m, vec3 v)
+{
+  return mat3(m) * v;
+}
+vec3 transform_point(mat4 m, vec3 v)
+{
+  return (m * vec4(v, 1.0)).xyz;
+}
+vec3 project_point(mat4 m, vec3 v)
+{
+  vec4 tmp = m * vec4(v, 1.0);
+  return tmp.xyz / tmp.w;
+}
+
+mat2 rot2_from_angle(float a)
+{
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+#define min3(a, b, c) min(a, min(b, c))
+#define min4(a, b, c, d) min(a, min3(b, c, d))
+#define min5(a, b, c, d, e) min(a, min4(b, c, d, e))
+#define min6(a, b, c, d, e, f) min(a, min5(b, c, d, e, f))
+#define min7(a, b, c, d, e, f, g) min(a, min6(b, c, d, e, f, g))
+#define min8(a, b, c, d, e, f, g, h) min(a, min7(b, c, d, e, f, g, h))
+#define min9(a, b, c, d, e, f, g, h, i) min(a, min8(b, c, d, e, f, g, h, i))
+
+#define max3(a, b, c) max(a, max(b, c))
+#define max4(a, b, c, d) max(a, max3(b, c, d))
+#define max5(a, b, c, d, e) max(a, max4(b, c, d, e))
+#define max6(a, b, c, d, e, f) max(a, max5(b, c, d, e, f))
+#define max7(a, b, c, d, e, f, g) max(a, max6(b, c, d, e, f, g))
+#define max8(a, b, c, d, e, f, g, h) max(a, max7(b, c, d, e, f, g, h))
+#define max9(a, b, c, d, e, f, g, h, i) max(a, max8(b, c, d, e, f, g, h, i))
+
+#define avg3(a, b, c) (a + b + c) * (1.0 / 3.0)
+#define avg4(a, b, c, d) (a + b + c + d) * (1.0 / 4.0)
+#define avg5(a, b, c, d, e) (a + b + c + d + e) * (1.0 / 5.0)
+#define avg6(a, b, c, d, e, f) (a + b + c + d + e + f) * (1.0 / 6.0)
+#define avg7(a, b, c, d, e, f, g) (a + b + c + d + e + f + g) * (1.0 / 7.0)
+#define avg8(a, b, c, d, e, f, g, h) (a + b + c + d + e + f + g + h) * (1.0 / 8.0)
+#define avg9(a, b, c, d, e, f, g, h, i) (a + b + c + d + e + f + g + h + i) * (1.0 / 9.0)
+
+/* clang-format off */
+#define min_v2(v) min((v).x, (v).y)
+#define min_v3(v) min((v).x, min((v).y, (v).z))
+#define min_v4(v) min(min((v).x, (v).y), min((v).z, (v).w))
+#define max_v2(v) max((v).x, (v).y)
+#define max_v3(v) max((v).x, max((v).y, (v).z))
+#define max_v4(v) max(max((v).x, (v).y), max((v).z, (v).w))
+
+float sum(vec2 v) { return dot(vec2(1.0), v); }
+float sum(vec3 v) { return dot(vec3(1.0), v); }
+float sum(vec4 v) { return dot(vec4(1.0), v); }
+
+float avg(vec2 v) { return dot(vec2(1.0 / 2.0), v); }
+float avg(vec3 v) { return dot(vec3(1.0 / 3.0), v); }
+float avg(vec4 v) { return dot(vec4(1.0 / 4.0), v); }
+
+float safe_rcp(float a) { return (a != 0.0) ? (1.0 / a) : 0.0; }
+vec2 safe_rcp(vec2 a) { return select(vec2(0.0), (1.0 / a), notEqual(a, vec2(0.0))); }
+vec3 safe_rcp(vec3 a) { return select(vec3(0.0), (1.0 / a), notEqual(a, vec3(0.0))); }
+vec4 safe_rcp(vec4 a) { return select(vec4(0.0), (1.0 / a), notEqual(a, vec4(0.0))); }
+
+float safe_sqrt(float a) { return sqrt(max(a, 0.0)); }
+
+float safe_acos(float a) { return acos(clamp(a, -1.0, 1.0)); }
+
+float sqr(float a) { return a * a; }
+vec2 sqr(vec2 a) { return a * a; }
+vec3 sqr(vec3 a) { return a * a; }
+vec4 sqr(vec4 a) { return a * a; }
+
+/* Use manual powers for fixed powers. pow() can have unpredictable results on some implementations.
+ * (see T87369, T87541) */
+float pow6(float x) { return sqr(sqr(x) * x); }
+float pow8(float x) { return sqr(sqr(sqr(x))); }
+
+float len_squared(vec3 a) { return dot(a, a); }
+float len_squared(vec2 a) { return dot(a, a); }
+
+bool flag_test(uint flag, uint val) { return (flag & val) != 0u; }
+bool flag_test(int flag, uint val) { return flag_test(uint(flag), val); }
+bool flag_test(int flag, int val) { return (flag & val) != 0; }
+
+void set_flag_from_test(inout uint value, bool test, uint flag) { if (test) { value |= flag; } else { value &= ~flag; } }
+void set_flag_from_test(inout int value, bool test, int flag) { if (test) { value |= flag; } else { value &= ~flag; } }
+
+#define weighted_sum(val0, val1, val2, val3, weights) ((val0 * weights[0] + val1 * weights[1] + val2 * weights[2] + val3 * weights[3]) * safe_rcp(sum(weights)));
+#define weighted_sum_array(val, weights) ((val[0] * weights[0] + val[1] * weights[1] + val[2] * weights[2] + val[3] * weights[3]) * safe_rcp(sum(weights)));
+
+/* clang-format on */
+
+#define saturate(a) clamp(a, 0.0, 1.0)
+
+#define in_range_inclusive(val, min_v, max_v) \
+  (all(greaterThanEqual(val, min_v)) && all(lessThanEqual(val, max_v)))
+#define in_range_exclusive(val, min_v, max_v) \
+  (all(greaterThan(val, min_v)) && all(lessThan(val, max_v)))
+#define in_texture_range(texel, tex) \
+  (all(greaterThanEqual(texel, ivec2(0))) && all(lessThan(texel, textureSize(tex, 0).xy)))
+
+uint divide_ceil_u(uint visible_count, uint divisor)
+{
+  return (visible_count + (divisor - 1u)) / divisor;
+}
+
+int divide_ceil_i(int visible_count, int divisor)
+{
+  return (visible_count + (divisor - 1)) / divisor;
+}
+
+uint bit_field_mask(uint bit_width, uint bit_min)
+{
+  /* Cannot bit shift more than 31 positions. */
+  uint mask = (bit_width > 31u) ? 0x0u : (0xFFFFFFFFu << bit_width);
+  return ~mask << bit_min;
+}
+
+uvec2 unpackUvec2x16(uint data)
+{
+  return (uvec2(data) >> uvec2(0u, 16u)) & uvec2(0xFFFFu);
+}
+
+uint packUvec2x16(uvec2 data)
+{
+  data = (data & 0xFFFFu) << uvec2(0u, 16u);
+  return data.x | data.y;
+}
+
+uvec4 unpackUvec4x8(uint data)
+{
+  return (uvec4(data) >> uvec4(0u, 8u, 16u, 24u)) & uvec4(0xFFu);
+}
+
+uint packUvec4x8(uvec4 data)
+{
+  data = (data & 0xFFu) << uvec4(0u, 8u, 16u, 24u);
+  return data.x | data.y | data.z | data.w;
+}
+
+float distance_squared(vec2 a, vec2 b)
+{
+  a -= b;
+  return dot(a, a);
+}
+
+float distance_squared(vec3 a, vec3 b)
+{
+  a -= b;
+  return dot(a, a);
+}
+
+vec3 safe_normalize(vec3 v)
+{
+  float len = length(v);
+  if (isnan(len) || len == 0.0) {
+    return vec3(1.0, 0.0, 0.0);
+  }
+  return v / len;
+}
+
+vec2 safe_normalize_len(vec2 v, out float len)
+{
+  len = length(v);
+  if (isnan(len) || len == 0.0) {
+    return vec2(1.0, 0.0);
+  }
+  return v / len;
+}
+
+vec2 safe_normalize(vec2 v)
+{
+  float len;
+  return safe_normalize_len(v, len);
+}
+
+vec3 normalize_len(vec3 v, out float len)
+{
+  len = length(v);
+  return v / len;
+}
+
+vec4 safe_color(vec4 c)
+{
+  /* Clamp to avoid black square artifacts if a pixel goes NaN. */
+  return clamp(c, vec4(0.0), vec4(1e20)); /* 1e20 arbitrary. */
+}
+vec3 safe_color(vec3 c)
+{
+  /* Clamp to avoid black square artifacts if a pixel goes NaN. */
+  return clamp(c, vec3(0.0), vec3(1e20)); /* 1e20 arbitrary. */
+}
+
+/** \} */
+
+/* ---------------------------------------------------------------------- */
+/** \name Fast Math
+ * \{ */
+
+/* [Drobot2014a] Low Level Optimizations for GCN */
+float fast_sqrt(float v)
+{
+  return intBitsToFloat(0x1fbd1df5 + (floatBitsToInt(v) >> 1));
+}
+
+vec2 fast_sqrt(vec2 v)
+{
+  return intBitsToFloat(0x1fbd1df5 + (floatBitsToInt(v) >> 1));
+}
+
+/* [Eberly2014] GPGPU Programming for Games and Science */
+float fast_acos(float v)
+{
+  float res = -0.156583 * abs(v) + M_PI_2;
+  res *= fast_sqrt(1.0 - abs(v));
+  return (v >= 0) ? res : M_PI - res;
+}
+
+vec2 fast_acos(vec2 v)
+{
+  vec2 res = -0.156583 * abs(v) + M_PI_2;
+  res *= fast_sqrt(1.0 - abs(v));
+  v.x = (v.x >= 0) ? res.x : M_PI - res.x;
+  v.y = (v.y >= 0) ? res.y : M_PI - res.y;
+  return v;
+}
+
+/** \} */
+
+/*
+ * For debugging purpose mainly.
+ * From https://www.shadertoy.com/view/4dsSzr
+ * By Morgan McGuire @morgan3d, http://graphicscodex.com
+ * Reuse permitted under the BSD license.
+ */
+vec3 neon_gradient(float t)
+{
+  return clamp(vec3(t * 1.3 + 0.1, sqr(abs(0.43 - t) * 1.7), (1.0 - t) * 1.7), 0.0, 1.0);
+}
+vec3 heatmap_gradient(float t)
+{
+  float a = pow(t, 1.5) * 0.8 + 0.2;
+  float b = smoothstep(0.0, 0.35, t) + t * 0.5;
+  float c = smoothstep(0.5, 1.0, t);
+  float d = max(1.0 - t * 1.7, t * 7.0 - 6.0);
+  return saturate(a * vec3(b, c, d));
+}
+vec3 hue_gradient(float t)
+{
+  vec3 p = abs(fract(t + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return (clamp(p - 1.0, 0.0, 1.0));
+}
+
+#endif /* COMMON_MATH_LIB_GLSL */
+
+
+#pragma BLENDER_REQUIRE(common_math_lib.glsl)
+
+/* 4x4 bayer matrix prepared for 8bit UNORM precision error. */
+#define P(x) (((x + 0.5) * (1.0 / 16.0) - 0.5) * (1.0 / 255.0))
+const vec4 dither_mat4x4[4] = vec4[4](vec4(P(0.0), P(8.0), P(2.0), P(10.0)),
+                                      vec4(P(12.0), P(4.0), P(14.0), P(6.0)),
+                                      vec4(P(3.0), P(11.0), P(1.0), P(9.0)),
+                                      vec4(P(15.0), P(7.0), P(13.0), P(5.0)));
+
+float dither(void)
+{
+  ivec2 co = ivec2(gl_FragCoord.xy) % 4;
+  return dither_mat4x4[co.x][co.y];
+}
+
+void main()
+{
+  /* The blend equation is:
+   * resutl.rgb = SRC.rgb * (1 - DST.a) + DST.rgb * (SRC.a)
+   * result.a = SRC.a * 0 + DST.a * SRC.a
+   * This removes the alpha channel and put the background behind reference images
+   * while masking the reference images by the render alpha.
+   */
+  float alpha = texture(colorBuffer, uvcoordsvar.xy).a;
+  float depth = texture(depthBuffer, uvcoordsvar.xy).r;
+
+  vec3 bg_col;
+  vec3 col_high;
+  vec3 col_low;
+
+  /* BG_SOLID_CHECKER selects BG_SOLID when no pixel has been drawn otherwise use the BG_CHERKER.
+   */
+  int bg_type = bgType == BG_SOLID_CHECKER ? (depth == 1.0 ? BG_SOLID : BG_CHECKER) : bgType;
+
+  switch (bg_type) {
+    case BG_SOLID:
+      bg_col = colorBackground.rgb;
+      break;
+    case BG_GRADIENT:
+      /* XXX do interpolation in a non-linear space to have a better visual result. */
+      col_high = pow(colorBackground.rgb, vec3(1.0 / 2.2));
+      col_low = pow(colorBackgroundGradient.rgb, vec3(1.0 / 2.2));
+      bg_col = mix(col_low, col_high, uvcoordsvar.y);
+      /* Convert back to linear. */
+      bg_col = pow(bg_col, vec3(2.2));
+      /*  Dither to hide low precision buffer. (Could be improved) */
+      bg_col += dither();
+      break;
+    case BG_RADIAL: {
+      /* Do interpolation in a non-linear space to have a better visual result. */
+      col_high = pow(colorBackground.rgb, vec3(1.0 / 2.2));
+      col_low = pow(colorBackgroundGradient.rgb, vec3(1.0 / 2.2));
+
+      vec2 uv_n = uvcoordsvar.xy - 0.5;
+      bg_col = mix(col_high, col_low, length(uv_n) * M_SQRT2);
+
+      /* Convert back to linear. */
+      bg_col = pow(bg_col, vec3(2.2));
+      /*  Dither to hide low precision buffer. (Could be improved) */
+      bg_col += dither();
+      break;
+    }
+    case BG_CHECKER: {
+      float size = sizeChecker * sizePixel;
+      ivec2 p = ivec2(floor(gl_FragCoord.xy / size));
+      bool check = mod(p.x, 2) == mod(p.y, 2);
+      bg_col = (check) ? colorCheckerPrimary.rgb : colorCheckerSecondary.rgb;
+      break;
+    }
+    case BG_MASK:
+      fragColor = vec4(vec3(1.0 - alpha), 0.0);
+      return;
+  }
+
+  bg_col = mix(bg_col, colorOverride.rgb, colorOverride.a);
+
+  /* Mimic alpha under behavior. Result is premultiplied. */
+  fragColor = vec4(bg_col, 1.0) * (1.0 - alpha);
+
+  /* Special case: If the render is not transparent, do not clear alpha values. */
+  if (depth == 1.0 && alpha == 1.0) {
+    fragColor.a = 1.0;
+  }
+}
+

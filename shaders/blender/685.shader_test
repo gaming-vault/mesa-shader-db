@@ -1,0 +1,376 @@
+[require]
+GLSL >= 4.30
+
+[vertex shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_VERTEX_SHADER
+#define USE_GEOMETRY_SHADER
+#define UNIFORM 
+#define SMOOTH_WIDTH 1.0
+#define blender_srgb_to_framebuffer_space(a) a 
+#define USE_GPU_SHADER_CREATE_INFO
+
+/* Pass Resources. */
+
+/* Batch Resources. */
+
+/* Push Constants. */
+uniform vec4 color;
+uniform mat4 ModelViewProjectionMatrix;
+uniform vec2 viewportSize;
+uniform float lineWidth;
+uniform bool lineSmooth;
+uniform bool srgbTarget;
+
+
+/* Inputs. */
+layout(location = 0) in vec3 pos;
+
+/* Interfaces. */
+out gpu_shader_3D_polyline_iface{
+  smooth vec4 color;
+  smooth float clip;
+  noperspective float smoothline;
+}
+interp;
+
+
+void main()
+{
+  gl_Position = ModelViewProjectionMatrix * vec4(pos, 1.0);
+#ifndef UNIFORM
+  interp.color = color;
+#endif
+#ifdef CLIP
+  interp.clip = dot(ModelMatrix * vec4(pos, 1.0), ClipPlane);
+#endif
+}
+
+[fragment shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_FRAGMENT_SHADER
+#define USE_GEOMETRY_SHADER
+#define UNIFORM 
+#define SMOOTH_WIDTH 1.0
+#define blender_srgb_to_framebuffer_space(a) a 
+#define USE_GPU_SHADER_CREATE_INFO
+
+/* Pass Resources. */
+
+/* Batch Resources. */
+
+/* Push Constants. */
+uniform vec4 color;
+uniform mat4 ModelViewProjectionMatrix;
+uniform vec2 viewportSize;
+uniform float lineWidth;
+uniform bool lineSmooth;
+uniform bool srgbTarget;
+
+
+/* Interfaces. */
+in gpu_shader_3D_polyline_iface{
+  smooth vec4 color;
+  smooth float clip;
+  noperspective float smoothline;
+}
+interp;
+layout(depth_any) out float gl_FragDepth;
+
+/* Outputs. */
+layout(location = 0) out vec4 fragColor;
+
+
+/* Undefine the macro that avoids compilation errors. */
+#undef blender_srgb_to_framebuffer_space
+
+#ifndef USE_GPU_SHADER_CREATE_INFO
+uniform bool srgbTarget = false;
+#endif
+
+vec4 blender_srgb_to_framebuffer_space(vec4 in_color)
+{
+  if (srgbTarget) {
+    vec3 c = max(in_color.rgb, vec3(0.0));
+    vec3 c1 = c * (1.0 / 12.92);
+    vec3 c2 = pow((c + 0.055) * (1.0 / 1.055), vec3(2.4));
+    in_color.rgb = mix(c1, c2, step(vec3(0.04045), c));
+  }
+  return in_color;
+}
+#pragma BLENDER_REQUIRE(gpu_shader_colorspace_lib.glsl)
+
+void main()
+{
+#ifdef CLIP
+  if (interp.clip < 0.0) {
+    discard;
+  }
+#endif
+  fragColor = interp.color;
+  if (lineSmooth) {
+    fragColor.a *= clamp((lineWidth + SMOOTH_WIDTH) * 0.5 - abs(interp.smoothline), 0.0, 1.0);
+  }
+  fragColor = blender_srgb_to_framebuffer_space(fragColor);
+}
+
+[geometry shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_GEOMETRY_SHADER
+#define UNIFORM 
+#define SMOOTH_WIDTH 1.0
+#define blender_srgb_to_framebuffer_space(a) a 
+#define USE_GPU_SHADER_CREATE_INFO
+
+/* Pass Resources. */
+
+/* Batch Resources. */
+
+/* Push Constants. */
+uniform vec4 color;
+uniform mat4 ModelViewProjectionMatrix;
+uniform vec2 viewportSize;
+uniform float lineWidth;
+uniform bool lineSmooth;
+uniform bool srgbTarget;
+
+
+/* Geometry Layout. */
+layout(lines) in;
+layout(triangle_strip, max_vertices = 4) out;
+
+
+/* Interfaces. */
+in gpu_shader_3D_polyline_iface{
+  smooth vec4 color;
+  smooth float clip;
+  noperspective float smoothline;
+}
+interp_in[];
+
+out gpu_shader_3D_polyline_iface{
+  smooth vec4 color;
+  smooth float clip;
+  noperspective float smoothline;
+}
+interp_out;
+
+
+/* Clips point to near clip plane before perspective divide. */
+vec4 clip_line_point_homogeneous_space(vec4 p, vec4 q)
+{
+  if (p.z < -p.w) {
+    /* Just solves p + (q - p) * A; for A when p.z / p.w = -1.0. */
+    float denom = q.z - p.z + q.w - p.w;
+    if (denom == 0.0) {
+      /* No solution. */
+      return p;
+    }
+    float A = (-p.z - p.w) / denom;
+    p = p + (q - p) * A;
+  }
+  return p;
+}
+
+void do_vertex(const int i, vec4 pos, vec2 ofs)
+{
+#if defined(UNIFORM)
+  interp_out.color = color;
+
+#elif defined(FLAT)
+  /* WATCH: Assuming last provoking vertex. */
+  interp_out.color = interp_in[1].color;
+
+#elif defined(SMOOTH)
+  interp_out.color = interp_in[i].color;
+#endif
+
+#ifdef CLIP
+  interp_out.clip = interp_in[i].clip;
+#endif
+
+  interp_out.smoothline = (lineWidth + SMOOTH_WIDTH * float(lineSmooth)) * 0.5;
+  gl_Position = pos;
+  gl_Position.xy += ofs * pos.w;
+  EmitVertex();
+
+  interp_out.smoothline = -(lineWidth + SMOOTH_WIDTH * float(lineSmooth)) * 0.5;
+  gl_Position = pos;
+  gl_Position.xy -= ofs * pos.w;
+  EmitVertex();
+}
+
+void main(void)
+{
+  vec4 p0 = clip_line_point_homogeneous_space(gl_in[0].gl_Position, gl_in[1].gl_Position);
+  vec4 p1 = clip_line_point_homogeneous_space(gl_in[1].gl_Position, gl_in[0].gl_Position);
+  vec2 e = normalize(((p1.xy / p1.w) - (p0.xy / p0.w)) * viewportSize.xy);
+
+#if 0 /* Hard turn when line direction changes quadrant. */
+  e = abs(e);
+  vec2 ofs = (e.x > e.y) ? vec2(0.0, 1.0 / e.x) : vec2(1.0 / e.y, 0.0);
+#else /* Use perpendicular direction. */
+  vec2 ofs = vec2(-e.y, e.x);
+#endif
+  ofs /= viewportSize.xy;
+  ofs *= lineWidth + SMOOTH_WIDTH * float(lineSmooth);
+
+  do_vertex(0, p0, ofs);
+  do_vertex(1, p1, ofs);
+
+  EndPrimitive();
+}
+

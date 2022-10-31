@@ -1,0 +1,3115 @@
+[require]
+GLSL >= 4.30
+
+[vertex shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_VERTEX_SHADER
+#define DRW_GPENCIL_INFO 
+#define gpThicknessIsScreenSpace (gpThicknessWorldScale < 0.0)
+#define DRW_LEGACY_MODEL_MATRIX 
+#define UNIFORM_RESOURCE_ID 
+#define OBINFO_LIB 
+#define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id) 
+#define USE_GPU_SHADER_CREATE_INFO
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. All rights reserved. */
+
+/** \file
+ * \ingroup gpu
+ *
+ * Glue definition to make shared declaration of struct & functions work in both C / C++ and GLSL.
+ * We use the same vector and matrix types as Blender C++. Some math functions are defined to use
+ * the float version to match the GLSL syntax.
+ * This file can be used for C & C++ code and the syntax used should follow the same rules.
+ * Some preprocessing is done by the GPU back-end to make it GLSL compatible.
+ *
+ * IMPORTANT:
+ * - Always use `u` suffix for enum values. GLSL do not support implicit cast.
+ * - Define all values. This is in order to simplify custom pre-processor code.
+ * - (C++ only) Always use `uint32_t` as underlying type (`enum eMyEnum : uint32_t`).
+ * - (C only) do NOT use the enum type inside UBO/SSBO structs and use `uint` instead.
+ * - Use float suffix by default for float literals to avoid double promotion in C++.
+ * - Pack one float or int after a vec3/ivec3 to fulfill alignment rules.
+ *
+ * NOTE: Due to alignment restriction and buggy drivers, do not try to use mat3 inside structs.
+ * NOTE: (UBO only) Do not use arrays of float. They are padded to arrays of vec4 and are not worth
+ * it. This does not apply to SSBO.
+ *
+ * IMPORTANT: Do not forget to align mat4, vec3 and vec4 to 16 bytes, and vec2 to 8 bytes.
+ *
+ * NOTE: You can use bool type using bool1 a int boolean type matching the GLSL type.
+ */
+
+#ifdef GPU_SHADER
+#  define BLI_STATIC_ASSERT_ALIGN(type_, align_)
+#  define BLI_STATIC_ASSERT_SIZE(type_, size_)
+#  define static
+#  define inline
+#  define cosf cos
+#  define sinf sin
+#  define tanf tan
+#  define acosf acos
+#  define asinf asin
+#  define atanf atan
+#  define floorf floor
+#  define ceilf ceil
+#  define sqrtf sqrt
+#  define expf exp
+
+#  define float2 vec2
+#  define float3 vec3
+#  define float4 vec4
+#  define float4x4 mat4
+#  define int2 ivec2
+#  define int3 ivec3
+#  define int4 ivec4
+#  define uint2 uvec2
+#  define uint3 uvec3
+#  define uint4 uvec4
+#  define bool1 bool
+#  define bool2 bvec2
+#  define bool3 bvec3
+#  define bool4 bvec4
+
+#else /* C / C++ */
+#  pragma once
+
+#  include  BLI_assert.h 
+
+#  ifdef __cplusplus
+#    include  BLI_float4x4.hh 
+#    include  BLI_math_vec_types.hh 
+using blender::float2;
+using blender::float3;
+using blender::float4;
+using blender::float4x4;
+using blender::int2;
+using blender::int3;
+using blender::int4;
+using blender::uint2;
+using blender::uint3;
+using blender::uint4;
+using bool1 = int;
+using bool2 = blender::int2;
+using bool3 = blender::int3;
+using bool4 = blender::int4;
+
+#  else /* C */
+typedef float float2[2];
+typedef float float3[3];
+typedef float float4[4];
+typedef float float4x4[4][4];
+typedef int int2[2];
+typedef int int3[2];
+typedef int int4[4];
+typedef uint uint2[2];
+typedef uint uint3[3];
+typedef uint uint4[4];
+typedef int bool1;
+typedef int bool2[2];
+typedef int bool3[2];
+typedef int bool4[4];
+#  endif
+
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+
+#  ifndef __cplusplus
+typedef struct gpMaterial gpMaterial;
+typedef struct gpLight gpLight;
+typedef enum gpMaterialFlag gpMaterialFlag;
+typedef enum gpLightType gpLightType;
+#  endif
+#endif
+
+#define  gpMaterialFlag  uint
+const uint 
+  GP_STROKE_ALIGNMENT_STROKE = 1u,
+  GP_STROKE_ALIGNMENT_OBJECT = 2u,
+  GP_STROKE_ALIGNMENT_FIXED = 3u,
+  GP_STROKE_ALIGNMENT = 0x3u,
+  GP_STROKE_OVERLAP = (1u << 2u),
+  GP_STROKE_TEXTURE_USE = (1u << 3u),
+  GP_STROKE_TEXTURE_STENCIL = (1u << 4u),
+  GP_STROKE_TEXTURE_PREMUL = (1u << 5u),
+  GP_STROKE_DOTS = (1u << 6u),
+  GP_STROKE_HOLDOUT = (1u << 7u),
+  GP_FILL_HOLDOUT = (1u << 8u),
+  GP_FILL_TEXTURE_USE = (1u << 10u),
+  GP_FILL_TEXTURE_PREMUL = (1u << 11u),
+  GP_FILL_TEXTURE_CLIP = (1u << 12u),
+  GP_FILL_GRADIENT_USE = (1u << 13u),
+  GP_FILL_GRADIENT_RADIAL = (1u << 14u),
+  GP_FILL_FLAGS = (GP_FILL_TEXTURE_USE | GP_FILL_TEXTURE_PREMUL | GP_FILL_TEXTURE_CLIP |
+                   GP_FILL_GRADIENT_USE | GP_FILL_GRADIENT_RADIAL | GP_FILL_HOLDOUT);
+
+#define  gpLightType  uint
+const uint 
+  GP_LIGHT_TYPE_POINT = 0u,
+  GP_LIGHT_TYPE_SPOT = 1u,
+  GP_LIGHT_TYPE_SUN = 2u,
+  GP_LIGHT_TYPE_AMBIENT = 3u;
+
+/* Avoid compiler funkiness with enum types not being strongly typed in C. */
+#ifndef GPU_SHADER
+#  define gpMaterialFlag uint
+#  define gpLightType uint
+#endif
+
+struct gpMaterial {
+  float4 stroke_color;
+  float4 fill_color;
+  float4 fill_mix_color;
+  float4 fill_uv_rot_scale;
+#ifndef GPU_SHADER
+  float2 fill_uv_offset;
+  float2 alignment_rot;
+  float stroke_texture_mix;
+  float stroke_u_scale;
+  float fill_texture_mix;
+  gpMaterialFlag flag;
+#else
+  /* Some drivers are completely messing the alignment or the fetches here.
+   * We are forced to pack these into vec4 otherwise we only get 0.0 as value. */
+  /* NOTE(@fclem): This was the case on MacOS OpenGL implementation.
+   * This might be fixed in newer APIs. */
+  float4 packed1;
+  float4 packed2;
+#  define _fill_uv_offset packed1.xy
+#  define _alignment_rot packed1.zw
+#  define _stroke_texture_mix packed2.x
+#  define _stroke_u_scale packed2.y
+#  define _fill_texture_mix packed2.z
+  /** NOTE(@fclem): Needs floatBitsToUint(). */
+#  define _flag packed2.w
+#endif
+};
+BLI_STATIC_ASSERT_ALIGN(gpMaterial, 16)
+
+struct gpLight {
+#ifndef GPU_SHADER
+  float3 color;
+  gpLightType type;
+  float3 right;
+  float spot_size;
+  float3 up;
+  float spot_blend;
+  float3 forward;
+  float _pad0;
+  float3 position;
+  float _pad1;
+#else
+  /* Some drivers are completely messing the alignment or the fetches here.
+   * We are forced to pack these into vec4 otherwise we only get 0.0 as value. */
+  /* NOTE(@fclem): This was the case on MacOS OpenGL implementation.
+   * This might be fixed in newer APIs. */
+  float4 packed0;
+  float4 packed1;
+  float4 packed2;
+  float4 packed3;
+  float4 packed4;
+#  define _color packed0.xyz
+#  define _type packed0.w
+#  define _right packed1.xyz
+#  define _spot_size packed1.w
+#  define _up packed2.xyz
+#  define _spot_blend packed2.w
+#  define _forward packed3.xyz
+#  define _position packed4.xyz
+#endif
+};
+BLI_STATIC_ASSERT_ALIGN(gpLight, 16)
+
+#ifndef GPU_SHADER
+#  undef gpMaterialFlag
+#  undef gpLightType
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader.h 
+#  include  GPU_shader_shared_utils.h 
+
+typedef struct ViewInfos ViewInfos;
+typedef struct ObjectMatrices ObjectMatrices;
+typedef struct ObjectInfos ObjectInfos;
+typedef struct VolumeInfos VolumeInfos;
+typedef struct CurvesInfos CurvesInfos;
+#endif
+
+#define DRW_SHADER_SHARED_H
+
+#define DRW_RESOURCE_CHUNK_LEN 512
+
+/* Define the maximum number of grid we allow in a volume UBO. */
+#define DRW_GRID_PER_VOLUME_MAX 16
+
+/* Define the maximum number of attribute we allow in a curves UBO.
+ * This should be kept in sync with `GPU_ATTR_MAX` */
+#define DRW_ATTRIBUTE_PER_CURVES_MAX 15
+
+struct ViewInfos {
+  /* View matrices */
+  float4x4 persmat;
+  float4x4 persinv;
+  float4x4 viewmat;
+  float4x4 viewinv;
+  float4x4 winmat;
+  float4x4 wininv;
+
+  float4 clip_planes[6];
+  float4 viewvecs[2];
+  /* Should not be here. Not view dependent (only main view). */
+  float4 viewcamtexcofac;
+
+  float2 viewport_size;
+  float2 viewport_size_inverse;
+
+  /** Frustum culling data. */
+  /** NOTE: vec3 arrays are padded to vec4. */
+  float4 frustum_corners[8];
+  float4 frustum_planes[6];
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+/* Do not override old definitions if the shader uses this header but not shader info. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(@fclem): Mass rename. */
+#  define ViewProjectionMatrix drw_view.persmat
+#  define ViewProjectionMatrixInverse drw_view.persinv
+#  define ViewMatrix drw_view.viewmat
+#  define ViewMatrixInverse drw_view.viewinv
+#  define ProjectionMatrix drw_view.winmat
+#  define ProjectionMatrixInverse drw_view.wininv
+#  define clipPlanes drw_view.clip_planes
+#  define ViewVecs drw_view.viewvecs
+#  define CameraTexCoFactors drw_view.viewcamtexcofac
+#endif
+
+struct ObjectMatrices {
+  float4x4 drw_modelMatrix;
+  float4x4 drw_modelMatrixInverse;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct ObjectInfos {
+  float4 drw_OrcoTexCoFactors[2];
+  float4 drw_ObjectColor;
+  float4 drw_Infos;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct VolumeInfos {
+  /* Object to grid-space. */
+  float4x4 grids_xform[DRW_GRID_PER_VOLUME_MAX];
+  /* NOTE: vec4 for alignment. Only float3 needed. */
+  float4 color_mul;
+  float density_scale;
+  float temperature_mul;
+  float temperature_bias;
+  float _pad;
+};
+BLI_STATIC_ASSERT_ALIGN(VolumeInfos, 16)
+
+struct CurvesInfos {
+  /* Per attribute scope, follows loading order.
+   * NOTE: uint as bool in GLSL is 4 bytes.
+   * NOTE: GLSL pad arrays of scalar to 16 bytes (std140). */
+  uint4 is_point_attribute[DRW_ATTRIBUTE_PER_CURVES_MAX];
+};
+BLI_STATIC_ASSERT_ALIGN(CurvesInfos, 16)
+
+#define OrcoTexCoFactors (drw_infos[resource_id].drw_OrcoTexCoFactors)
+#define ObjectInfo (drw_infos[resource_id].drw_Infos)
+#define ObjectColor (drw_infos[resource_id].drw_ObjectColor)
+
+/* Pass Resources. */
+layout(binding = 0, std140) uniform drw_view { ViewInfos _drw_view; };
+#define drw_view (_drw_view)
+
+/* Batch Resources. */
+layout(binding = 1, std140) uniform drw_infos { ObjectInfos _drw_infos[DRW_RESOURCE_CHUNK_LEN]; };
+#define drw_infos (_drw_infos)
+
+/* Push Constants. */
+uniform bool isTransform;
+uniform bool gpStrokeOrder3d;
+uniform vec4 gpDepthPlane;
+uniform float gpThicknessScale;
+uniform float gpThicknessWorldScale;
+uniform float gpThicknessOffset;
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+uniform int drw_ResourceID;
+uniform int drw_resourceChunk;
+
+
+/* Inputs. */
+layout(location = 0) in ivec4 ma;
+layout(location = 1) in ivec4 ma1;
+layout(location = 2) in ivec4 ma2;
+layout(location = 3) in ivec4 ma3;
+layout(location = 4) in vec4 pos;
+layout(location = 5) in vec4 pos1;
+layout(location = 6) in vec4 pos2;
+layout(location = 7) in vec4 pos3;
+layout(location = 8) in vec4 uv1;
+layout(location = 9) in vec4 uv2;
+layout(location = 10) in vec4 col1;
+layout(location = 11) in vec4 col2;
+layout(location = 12) in vec4 fcol1;
+
+/* Interfaces. */
+out overlay_outline_prepass_iface{
+  flat uint ob_id;
+}
+interp;
+out overlay_outline_prepass_gpencil_iface{
+  noperspective vec2 thickness;
+  noperspective float hardness;
+  flat vec2 aspect;
+  flat vec4 sspos;
+}
+gp_interp;
+
+
+/* WORKAROUND: to guard against double include in EEVEE. */
+#ifndef COMMON_VIEW_LIB_GLSL
+#define COMMON_VIEW_LIB_GLSL
+
+/* Temporary until we fully make the switch. */
+#if !defined(USE_GPU_SHADER_CREATE_INFO)
+
+#  define DRW_RESOURCE_CHUNK_LEN 512
+
+/* keep in sync with DRWManager.view_data */
+layout(std140) uniform viewBlock
+{
+  /* Same order as DRWViewportMatrixType */
+  mat4 ViewProjectionMatrix;
+  mat4 ViewProjectionMatrixInverse;
+  mat4 ViewMatrix;
+  mat4 ViewMatrixInverse;
+  mat4 ProjectionMatrix;
+  mat4 ProjectionMatrixInverse;
+
+  vec4 clipPlanes[6];
+
+  /* View frustum corners [NDC(-1.0, -1.0, -1.0) & NDC(1.0, 1.0, 1.0)].
+   * Fourth components are near and far values. */
+  vec4 ViewVecs[2];
+
+  /* TODO: move it elsewhere. */
+  vec4 CameraTexCoFactors;
+};
+
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef USE_GPU_SHADER_CREATE_INFO
+#  ifndef DRW_RESOURCE_CHUNK_LEN
+#    error Missing draw_view additional create info on shader create info
+#  endif
+#endif
+
+#define ViewNear (ViewVecs[0].w)
+#define ViewFar (ViewVecs[1].w)
+
+#define cameraForward ViewMatrixInverse[2].xyz
+#define cameraPos ViewMatrixInverse[3].xyz
+vec3 cameraVec(vec3 P)
+{
+  return ((ProjectionMatrix[3][3] == 0.0) ? normalize(cameraPos - P) : cameraForward);
+}
+#define viewCameraVec(vP) ((ProjectionMatrix[3][3] == 0.0) ? normalize(-vP) : vec3(0.0, 0.0, 1.0))
+
+#ifdef world_clip_planes_calc_clip_distance
+#  undef world_clip_planes_calc_clip_distance
+#  define world_clip_planes_calc_clip_distance(p) \
+    _world_clip_planes_calc_clip_distance(p, clipPlanes)
+#endif
+
+#ifdef COMMON_GLOBALS_LIB
+/* TODO move to overlay engine. */
+float mul_project_m4_v3_zfac(in vec3 co)
+{
+  return pixelFac * ((ViewProjectionMatrix[0][3] * co.x) + (ViewProjectionMatrix[1][3] * co.y) +
+                     (ViewProjectionMatrix[2][3] * co.z) + ViewProjectionMatrix[3][3]);
+}
+#endif
+
+/* Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+mat4 extract_matrix_packed_data(mat4 mat, out vec4 dataA, out vec4 dataB)
+{
+  const float div = 1.0 / 255.0;
+  int a = int(mat[0][3]);
+  int b = int(mat[1][3]);
+  int c = int(mat[2][3]);
+  int d = int(mat[3][3]);
+  dataA = vec4(a & 0xFF, a >> 8, b & 0xFF, b >> 8) * div;
+  dataB = vec4(c & 0xFF, c >> 8, d & 0xFF, d >> 8) * div;
+  mat[0][3] = mat[1][3] = mat[2][3] = 0.0;
+  mat[3][3] = 1.0;
+  return mat;
+}
+
+/* Same here, Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+/* edge_start and edge_pos needs to be in the range [0..sizeViewport]. */
+vec4 pack_line_data(vec2 frag_co, vec2 edge_start, vec2 edge_pos)
+{
+  vec2 edge = edge_start - edge_pos;
+  float len = length(edge);
+  if (len > 0.0) {
+    edge /= len;
+    vec2 perp = vec2(-edge.y, edge.x);
+    float dist = dot(perp, frag_co - edge_start);
+    /* Add 0.1 to diffenrentiate with cleared pixels. */
+    return vec4(perp * 0.5 + 0.5, dist * 0.25 + 0.5 + 0.1, 1.0);
+  }
+  else {
+    /* Default line if the origin is perfectly aligned with a pixel. */
+    return vec4(1.0, 0.0, 0.5 + 0.1, 1.0);
+  }
+}
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+uniform int drw_resourceChunk;
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef GPU_VERTEX_SHADER
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+
+/* clang-format off */
+#    if defined(IN_PLACE_INSTANCES) || defined(INSTANCED_ATTR) || defined(DRW_LEGACY_MODEL_MATRIX) || defined(GPU_DEPRECATED_AMD_DRIVER)
+/* clang-format on */
+/* When drawing instances of an object at the same position. */
+#      define instanceId 0
+#    else
+#      define instanceId gl_InstanceID
+#    endif
+
+#    if defined(UNIFORM_RESOURCE_ID)
+/* This is in the case we want to do a special instance drawcall for one object but still want to
+ * have the right resourceId and all the correct ubo datas. */
+uniform int drw_ResourceID;
+#      define resource_id drw_ResourceID
+#    else
+#      define resource_id (gpu_BaseInstance + instanceId)
+#    endif
+
+/* Use this to declare and pass the value if
+ * the fragment shader uses the resource_id. */
+#    if defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    elif defined(USE_GEOMETRY_SHADER)
+#      define RESOURCE_ID_VARYING flat out int resourceIDGeom;
+#      define PASS_RESOURCE_ID resourceIDGeom = resource_id;
+#    else
+#      define RESOURCE_ID_VARYING flat out int resourceIDFrag;
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    endif
+
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif /* GPU_VERTEX_SHADER */
+
+/* Temporary until we fully make the switch. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(fclem): Rename PASS_RESOURCE_ID to DRW_RESOURCE_ID_VARYING_SET */
+#  if defined(UNIFORM_RESOURCE_ID)
+#    define resource_id drw_ResourceID
+#    define PASS_RESOURCE_ID
+
+#  elif defined(GPU_VERTEX_SHADER)
+#    define resource_id gpu_InstanceIndex
+#    define PASS_RESOURCE_ID drw_ResourceID_iface.resource_index = resource_id;
+
+#  elif defined(GPU_GEOMETRY_SHADER)
+#    define resource_id drw_ResourceID_iface_in[0].index
+#    define PASS_RESOURCE_ID drw_ResourceID_iface_out.resource_index = resource_id;
+
+#  elif defined(GPU_FRAGMENT_SHADER)
+#    define resource_id drw_ResourceID_iface.resource_index
+#  endif
+
+/* TODO(fclem): Remove. */
+#  define RESOURCE_ID_VARYING
+
+#else
+/* If used in a fragment / geometry shader, we pass
+ * resource_id as varying. */
+#  ifdef GPU_GEOMETRY_SHADER
+/* TODO(fclem): Remove. This is getting ridiculous. */
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING \
+        flat out int resourceIDFrag; \
+        flat in int resourceIDGeom[];
+#    else
+#      define RESOURCE_ID_VARYING
+#    endif
+
+#    define resource_id resourceIDGeom
+#    define PASS_RESOURCE_ID resourceIDFrag = resource_id[0];
+#  endif
+
+#  if defined(GPU_FRAGMENT_SHADER)
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+flat in int resourceIDFrag;
+#    endif
+#    define resource_id resourceIDFrag
+#  endif
+#endif
+
+/* Breaking this across multiple lines causes issues for some older GLSL compilers. */
+/* clang-format off */
+#if !defined(GPU_INTEL) && !defined(GPU_DEPRECATED_AMD_DRIVER) && (!defined(OS_MAC) || defined(GPU_METAL)) && !defined(INSTANCED_ATTR) && !defined(DRW_LEGACY_MODEL_MATRIX)
+/* clang-format on */
+
+/* Temporary until we fully make the switch. */
+#  ifndef DRW_SHADER_SHARED_H
+
+struct ObjectMatrices {
+  mat4 drw_modelMatrix;
+  mat4 drw_modelMatrixInverse;
+};
+#  endif /* DRW_SHADER_SHARED_H */
+
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+layout(std140) uniform modelBlock
+{
+  ObjectMatrices drw_matrices[DRW_RESOURCE_CHUNK_LEN];
+};
+
+#    define ModelMatrix (drw_matrices[resource_id].drw_modelMatrix)
+#    define ModelMatrixInverse (drw_matrices[resource_id].drw_modelMatrixInverse)
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#else /* GPU_INTEL */
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+/* Intel GPU seems to suffer performance impact when the model matrix is in UBO storage.
+ * So for now we just force using the legacy path. */
+/* Note that this is also a workaround of a problem on osx (amd or nvidia)
+ * and older amd driver on windows. */
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+#  define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id)
+#endif
+
+/** Transform shortcuts. */
+/* Rule of thumb: Try to reuse world positions and normals because converting through viewspace
+ * will always be decomposed in at least 2 matrix operation. */
+
+/**
+ * Some clarification:
+ * Usually Normal matrix is transpose(inverse(ViewMatrix * ModelMatrix))
+ *
+ * But since it is slow to multiply matrices we decompose it. Decomposing
+ * inversion and transposition both invert the product order leaving us with
+ * the same original order:
+ * transpose(ViewMatrixInverse) * transpose(ModelMatrixInverse)
+ *
+ * Knowing that the view matrix is orthogonal, the transpose is also the inverse.
+ * NOTE: This is only valid because we are only using the mat3 of the ViewMatrixInverse.
+ * ViewMatrix * transpose(ModelMatrixInverse)
+ */
+#define NormalMatrix transpose(mat3(ModelMatrixInverse))
+#define NormalMatrixInverse transpose(mat3(ModelMatrix))
+
+#define normal_object_to_view(n) (mat3(ViewMatrix) * (NormalMatrix * n))
+#define normal_object_to_world(n) (NormalMatrix * n)
+#define normal_world_to_object(n) (NormalMatrixInverse * n)
+#define normal_world_to_view(n) (mat3(ViewMatrix) * n)
+#define normal_view_to_world(n) (mat3(ViewMatrixInverse) * n)
+
+#define point_object_to_ndc(p) (ViewProjectionMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0))
+#define point_object_to_view(p) ((ViewMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0)).xyz)
+#define point_object_to_world(p) ((ModelMatrix * vec4(p, 1.0)).xyz)
+#define point_view_to_ndc(p) (ProjectionMatrix * vec4(p, 1.0))
+#define point_view_to_object(p) ((ModelMatrixInverse * (ViewMatrixInverse * vec4(p, 1.0))).xyz)
+#define point_view_to_world(p) ((ViewMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_ndc(p) (ViewProjectionMatrix * vec4(p, 1.0))
+#define point_world_to_object(p) ((ModelMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_view(p) ((ViewMatrix * vec4(p, 1.0)).xyz)
+
+/* Due to some shader compiler bug, we somewhat need to access gl_VertexID
+ * to make vertex shaders work. even if it's actually dead code. */
+#if defined(GPU_INTEL) && defined(GPU_OPENGL)
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND gl_Position.x = float(gl_VertexID);
+#else
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND
+#endif
+
+#define DRW_BASE_SELECTED (1 << 1)
+#define DRW_BASE_FROM_DUPLI (1 << 2)
+#define DRW_BASE_FROM_SET (1 << 3)
+#define DRW_BASE_ACTIVE (1 << 4)
+
+/* ---- Opengl Depth conversion ---- */
+
+float linear_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zn * zf) / (z * (zn - zf) + zf);
+  }
+  else {
+    return (z * 2.0 - 1.0) * zf;
+  }
+}
+
+float buffer_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zf * (zn - z)) / (z * (zn - zf));
+  }
+  else {
+    return (z / (zf * 2.0)) + 0.5;
+  }
+}
+
+float get_view_z_from_depth(float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = 2.0 * depth - 1.0;
+    return -ProjectionMatrix[3][2] / (d + ProjectionMatrix[2][2]);
+  }
+  else {
+    return ViewVecs[0].z + depth * ViewVecs[1].z;
+  }
+}
+
+float get_depth_from_view_z(float z)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = (-ProjectionMatrix[3][2] / z) - ProjectionMatrix[2][2];
+    return d * 0.5 + 0.5;
+  }
+  else {
+    return (z - ViewVecs[0].z) / ViewVecs[1].z;
+  }
+}
+
+vec2 get_uvs_from_view(vec3 view)
+{
+  vec4 ndc = ProjectionMatrix * vec4(view, 1.0);
+  return (ndc.xy / ndc.w) * 0.5 + 0.5;
+}
+
+vec3 get_view_space_from_depth(vec2 uvcoords, float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return vec3(ViewVecs[0].xy + uvcoords * ViewVecs[1].xy, 1.0) * get_view_z_from_depth(depth);
+  }
+  else {
+    return ViewVecs[0].xyz + vec3(uvcoords, depth) * ViewVecs[1].xyz;
+  }
+}
+
+vec3 get_world_space_from_depth(vec2 uvcoords, float depth)
+{
+  return (ViewMatrixInverse * vec4(get_view_space_from_depth(uvcoords, depth), 1.0)).xyz;
+}
+
+vec3 get_view_vector_from_screen_uv(vec2 uv)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return normalize(vec3(ViewVecs[0].xy + uv * ViewVecs[1].xy, 1.0));
+  }
+  else {
+    return vec3(0.0, 0.0, 1.0);
+  }
+}
+
+#endif /* COMMON_VIEW_LIB_GLSL */
+
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+
+#if defined(GPU_VERTEX_SHADER) || defined(GPU_GEOMETRY_SHADER)
+
+void view_clipping_distances(vec3 wpos)
+{
+#  ifdef USE_WORLD_CLIP_PLANES
+  vec4 pos_4d = vec4(wpos, 1.0);
+  gl_ClipDistance[0] = dot(drw_view.clip_planes[0], pos_4d);
+  gl_ClipDistance[1] = dot(drw_view.clip_planes[1], pos_4d);
+  gl_ClipDistance[2] = dot(drw_view.clip_planes[2], pos_4d);
+  gl_ClipDistance[3] = dot(drw_view.clip_planes[3], pos_4d);
+  gl_ClipDistance[4] = dot(drw_view.clip_planes[4], pos_4d);
+  gl_ClipDistance[5] = dot(drw_view.clip_planes[5], pos_4d);
+#  endif
+}
+
+void view_clipping_distances_bypass()
+{
+#  ifdef USE_WORLD_CLIP_PLANES
+  gl_ClipDistance[0] = 1.0;
+  gl_ClipDistance[1] = 1.0;
+  gl_ClipDistance[2] = 1.0;
+  gl_ClipDistance[3] = 1.0;
+  gl_ClipDistance[4] = 1.0;
+  gl_ClipDistance[5] = 1.0;
+#  endif
+}
+
+/* Kept as define for compiler compatibility. */
+#  ifdef USE_WORLD_CLIP_PLANES
+#    define view_clipping_distances_set(c) \
+      gl_ClipDistance[0] = (c).gl_ClipDistance[0]; \
+      gl_ClipDistance[1] = (c).gl_ClipDistance[1]; \
+      gl_ClipDistance[2] = (c).gl_ClipDistance[2]; \
+      gl_ClipDistance[3] = (c).gl_ClipDistance[3]; \
+      gl_ClipDistance[4] = (c).gl_ClipDistance[4]; \
+      gl_ClipDistance[5] = (c).gl_ClipDistance[5];
+
+#  else
+#    define view_clipping_distances_set(c)
+#  endif
+
+#endif
+
+/* WORKAROUND: to guard against double include in EEVEE. */
+#ifndef COMMON_MATH_LIB_GLSL
+#define COMMON_MATH_LIB_GLSL
+
+/* ---------------------------------------------------------------------- */
+/** \name Common Math Utilities
+ * \{ */
+
+#define M_PI 3.14159265358979323846      /* pi */
+#define M_2PI 6.28318530717958647692     /* 2*pi */
+#define M_PI_2 1.57079632679489661923    /* pi/2 */
+#define M_PI_4 0.78539816339744830962    /* pi/4 */
+#define M_1_PI 0.318309886183790671538   /* 1/pi */
+#define M_1_2PI 0.159154943091895335768  /* 1/(2*pi) */
+#define M_1_PI2 0.101321183642337771443  /* 1/(pi^2) */
+#define M_SQRT2 1.41421356237309504880   /* sqrt(2) */
+#define M_SQRT1_2 0.70710678118654752440 /* 1/sqrt(2) */
+#define FLT_MAX 3.402823e+38
+
+vec3 mul(mat3 m, vec3 v)
+{
+  return m * v;
+}
+mat3 mul(mat3 m1, mat3 m2)
+{
+  return m1 * m2;
+}
+vec3 transform_direction(mat4 m, vec3 v)
+{
+  return mat3(m) * v;
+}
+vec3 transform_point(mat4 m, vec3 v)
+{
+  return (m * vec4(v, 1.0)).xyz;
+}
+vec3 project_point(mat4 m, vec3 v)
+{
+  vec4 tmp = m * vec4(v, 1.0);
+  return tmp.xyz / tmp.w;
+}
+
+mat2 rot2_from_angle(float a)
+{
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+#define min3(a, b, c) min(a, min(b, c))
+#define min4(a, b, c, d) min(a, min3(b, c, d))
+#define min5(a, b, c, d, e) min(a, min4(b, c, d, e))
+#define min6(a, b, c, d, e, f) min(a, min5(b, c, d, e, f))
+#define min7(a, b, c, d, e, f, g) min(a, min6(b, c, d, e, f, g))
+#define min8(a, b, c, d, e, f, g, h) min(a, min7(b, c, d, e, f, g, h))
+#define min9(a, b, c, d, e, f, g, h, i) min(a, min8(b, c, d, e, f, g, h, i))
+
+#define max3(a, b, c) max(a, max(b, c))
+#define max4(a, b, c, d) max(a, max3(b, c, d))
+#define max5(a, b, c, d, e) max(a, max4(b, c, d, e))
+#define max6(a, b, c, d, e, f) max(a, max5(b, c, d, e, f))
+#define max7(a, b, c, d, e, f, g) max(a, max6(b, c, d, e, f, g))
+#define max8(a, b, c, d, e, f, g, h) max(a, max7(b, c, d, e, f, g, h))
+#define max9(a, b, c, d, e, f, g, h, i) max(a, max8(b, c, d, e, f, g, h, i))
+
+#define avg3(a, b, c) (a + b + c) * (1.0 / 3.0)
+#define avg4(a, b, c, d) (a + b + c + d) * (1.0 / 4.0)
+#define avg5(a, b, c, d, e) (a + b + c + d + e) * (1.0 / 5.0)
+#define avg6(a, b, c, d, e, f) (a + b + c + d + e + f) * (1.0 / 6.0)
+#define avg7(a, b, c, d, e, f, g) (a + b + c + d + e + f + g) * (1.0 / 7.0)
+#define avg8(a, b, c, d, e, f, g, h) (a + b + c + d + e + f + g + h) * (1.0 / 8.0)
+#define avg9(a, b, c, d, e, f, g, h, i) (a + b + c + d + e + f + g + h + i) * (1.0 / 9.0)
+
+/* clang-format off */
+#define min_v2(v) min((v).x, (v).y)
+#define min_v3(v) min((v).x, min((v).y, (v).z))
+#define min_v4(v) min(min((v).x, (v).y), min((v).z, (v).w))
+#define max_v2(v) max((v).x, (v).y)
+#define max_v3(v) max((v).x, max((v).y, (v).z))
+#define max_v4(v) max(max((v).x, (v).y), max((v).z, (v).w))
+
+float sum(vec2 v) { return dot(vec2(1.0), v); }
+float sum(vec3 v) { return dot(vec3(1.0), v); }
+float sum(vec4 v) { return dot(vec4(1.0), v); }
+
+float avg(vec2 v) { return dot(vec2(1.0 / 2.0), v); }
+float avg(vec3 v) { return dot(vec3(1.0 / 3.0), v); }
+float avg(vec4 v) { return dot(vec4(1.0 / 4.0), v); }
+
+float safe_rcp(float a) { return (a != 0.0) ? (1.0 / a) : 0.0; }
+vec2 safe_rcp(vec2 a) { return select(vec2(0.0), (1.0 / a), notEqual(a, vec2(0.0))); }
+vec3 safe_rcp(vec3 a) { return select(vec3(0.0), (1.0 / a), notEqual(a, vec3(0.0))); }
+vec4 safe_rcp(vec4 a) { return select(vec4(0.0), (1.0 / a), notEqual(a, vec4(0.0))); }
+
+float safe_sqrt(float a) { return sqrt(max(a, 0.0)); }
+
+float safe_acos(float a) { return acos(clamp(a, -1.0, 1.0)); }
+
+float sqr(float a) { return a * a; }
+vec2 sqr(vec2 a) { return a * a; }
+vec3 sqr(vec3 a) { return a * a; }
+vec4 sqr(vec4 a) { return a * a; }
+
+/* Use manual powers for fixed powers. pow() can have unpredictable results on some implementations.
+ * (see T87369, T87541) */
+float pow6(float x) { return sqr(sqr(x) * x); }
+float pow8(float x) { return sqr(sqr(sqr(x))); }
+
+float len_squared(vec3 a) { return dot(a, a); }
+float len_squared(vec2 a) { return dot(a, a); }
+
+bool flag_test(uint flag, uint val) { return (flag & val) != 0u; }
+bool flag_test(int flag, uint val) { return flag_test(uint(flag), val); }
+bool flag_test(int flag, int val) { return (flag & val) != 0; }
+
+void set_flag_from_test(inout uint value, bool test, uint flag) { if (test) { value |= flag; } else { value &= ~flag; } }
+void set_flag_from_test(inout int value, bool test, int flag) { if (test) { value |= flag; } else { value &= ~flag; } }
+
+#define weighted_sum(val0, val1, val2, val3, weights) ((val0 * weights[0] + val1 * weights[1] + val2 * weights[2] + val3 * weights[3]) * safe_rcp(sum(weights)));
+#define weighted_sum_array(val, weights) ((val[0] * weights[0] + val[1] * weights[1] + val[2] * weights[2] + val[3] * weights[3]) * safe_rcp(sum(weights)));
+
+/* clang-format on */
+
+#define saturate(a) clamp(a, 0.0, 1.0)
+
+#define in_range_inclusive(val, min_v, max_v) \
+  (all(greaterThanEqual(val, min_v)) && all(lessThanEqual(val, max_v)))
+#define in_range_exclusive(val, min_v, max_v) \
+  (all(greaterThan(val, min_v)) && all(lessThan(val, max_v)))
+#define in_texture_range(texel, tex) \
+  (all(greaterThanEqual(texel, ivec2(0))) && all(lessThan(texel, textureSize(tex, 0).xy)))
+
+uint divide_ceil_u(uint visible_count, uint divisor)
+{
+  return (visible_count + (divisor - 1u)) / divisor;
+}
+
+int divide_ceil_i(int visible_count, int divisor)
+{
+  return (visible_count + (divisor - 1)) / divisor;
+}
+
+uint bit_field_mask(uint bit_width, uint bit_min)
+{
+  /* Cannot bit shift more than 31 positions. */
+  uint mask = (bit_width > 31u) ? 0x0u : (0xFFFFFFFFu << bit_width);
+  return ~mask << bit_min;
+}
+
+uvec2 unpackUvec2x16(uint data)
+{
+  return (uvec2(data) >> uvec2(0u, 16u)) & uvec2(0xFFFFu);
+}
+
+uint packUvec2x16(uvec2 data)
+{
+  data = (data & 0xFFFFu) << uvec2(0u, 16u);
+  return data.x | data.y;
+}
+
+uvec4 unpackUvec4x8(uint data)
+{
+  return (uvec4(data) >> uvec4(0u, 8u, 16u, 24u)) & uvec4(0xFFu);
+}
+
+uint packUvec4x8(uvec4 data)
+{
+  data = (data & 0xFFu) << uvec4(0u, 8u, 16u, 24u);
+  return data.x | data.y | data.z | data.w;
+}
+
+float distance_squared(vec2 a, vec2 b)
+{
+  a -= b;
+  return dot(a, a);
+}
+
+float distance_squared(vec3 a, vec3 b)
+{
+  a -= b;
+  return dot(a, a);
+}
+
+vec3 safe_normalize(vec3 v)
+{
+  float len = length(v);
+  if (isnan(len) || len == 0.0) {
+    return vec3(1.0, 0.0, 0.0);
+  }
+  return v / len;
+}
+
+vec2 safe_normalize_len(vec2 v, out float len)
+{
+  len = length(v);
+  if (isnan(len) || len == 0.0) {
+    return vec2(1.0, 0.0);
+  }
+  return v / len;
+}
+
+vec2 safe_normalize(vec2 v)
+{
+  float len;
+  return safe_normalize_len(v, len);
+}
+
+vec3 normalize_len(vec3 v, out float len)
+{
+  len = length(v);
+  return v / len;
+}
+
+vec4 safe_color(vec4 c)
+{
+  /* Clamp to avoid black square artifacts if a pixel goes NaN. */
+  return clamp(c, vec4(0.0), vec4(1e20)); /* 1e20 arbitrary. */
+}
+vec3 safe_color(vec3 c)
+{
+  /* Clamp to avoid black square artifacts if a pixel goes NaN. */
+  return clamp(c, vec3(0.0), vec3(1e20)); /* 1e20 arbitrary. */
+}
+
+/** \} */
+
+/* ---------------------------------------------------------------------- */
+/** \name Fast Math
+ * \{ */
+
+/* [Drobot2014a] Low Level Optimizations for GCN */
+float fast_sqrt(float v)
+{
+  return intBitsToFloat(0x1fbd1df5 + (floatBitsToInt(v) >> 1));
+}
+
+vec2 fast_sqrt(vec2 v)
+{
+  return intBitsToFloat(0x1fbd1df5 + (floatBitsToInt(v) >> 1));
+}
+
+/* [Eberly2014] GPGPU Programming for Games and Science */
+float fast_acos(float v)
+{
+  float res = -0.156583 * abs(v) + M_PI_2;
+  res *= fast_sqrt(1.0 - abs(v));
+  return (v >= 0) ? res : M_PI - res;
+}
+
+vec2 fast_acos(vec2 v)
+{
+  vec2 res = -0.156583 * abs(v) + M_PI_2;
+  res *= fast_sqrt(1.0 - abs(v));
+  v.x = (v.x >= 0) ? res.x : M_PI - res.x;
+  v.y = (v.y >= 0) ? res.y : M_PI - res.y;
+  return v;
+}
+
+/** \} */
+
+/*
+ * For debugging purpose mainly.
+ * From https://www.shadertoy.com/view/4dsSzr
+ * By Morgan McGuire @morgan3d, http://graphicscodex.com
+ * Reuse permitted under the BSD license.
+ */
+vec3 neon_gradient(float t)
+{
+  return clamp(vec3(t * 1.3 + 0.1, sqr(abs(0.43 - t) * 1.7), (1.0 - t) * 1.7), 0.0, 1.0);
+}
+vec3 heatmap_gradient(float t)
+{
+  float a = pow(t, 1.5) * 0.8 + 0.2;
+  float b = smoothstep(0.0, 0.35, t) + t * 0.5;
+  float c = smoothstep(0.5, 1.0, t);
+  float d = max(1.0 - t * 1.7, t * 7.0 - 6.0);
+  return saturate(a * vec3(b, c, d));
+}
+vec3 hue_gradient(float t)
+{
+  vec3 p = abs(fract(t + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return (clamp(p - 1.0, 0.0, 1.0));
+}
+
+#endif /* COMMON_MATH_LIB_GLSL */
+
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+#pragma BLENDER_REQUIRE(common_math_lib.glsl)
+
+#ifndef DRW_GPENCIL_INFO
+#  error Missing additional info draw_gpencil
+#endif
+
+#ifdef GPU_FRAGMENT_SHADER
+float gpencil_stroke_round_cap_mask(vec2 p1, vec2 p2, vec2 aspect, float thickness, float hardfac)
+{
+  /* We create our own uv space to avoid issues with triangulation and linear
+   * interpolation artifacts. */
+  vec2 line = p2.xy - p1.xy;
+  vec2 pos = gl_FragCoord.xy - p1.xy;
+  float line_len = length(line);
+  float half_line_len = line_len * 0.5;
+  /* Normalize */
+  line = (line_len > 0.0) ? (line / line_len) : vec2(1.0, 0.0);
+  /* Create a uv space that englobe the whole segment into a capsule. */
+  vec2 uv_end;
+  uv_end.x = max(abs(dot(line, pos) - half_line_len) - half_line_len, 0.0);
+  uv_end.y = dot(vec2(-line.y, line.x), pos);
+  /* Divide by stroke radius. */
+  uv_end /= thickness;
+  uv_end *= aspect;
+
+  float dist = clamp(1.0 - length(uv_end) * 2.0, 0.0, 1.0);
+  if (hardfac > 0.999) {
+    return step(1e-8, dist);
+  }
+  else {
+    /* Modulate the falloff profile */
+    float hardness = 1.0 - hardfac;
+    dist = pow(dist, mix(0.01, 10.0, hardness));
+    return smoothstep(0.0, 1.0, dist);
+  }
+}
+#endif
+
+vec2 gpencil_decode_aspect(int packed_data)
+{
+  float asp = float(uint(packed_data) & 0x1FFu) * (1.0 / 255.0);
+  return (asp > 1.0) ? vec2(1.0, (asp - 1.0)) : vec2(asp, 1.0);
+}
+
+float gpencil_decode_uvrot(int packed_data)
+{
+  uint udata = uint(packed_data);
+  float uvrot = 1e-8 + float((udata & 0x1FE00u) >> 9u) * (1.0 / 255.0);
+  return ((udata & 0x20000u) != 0u) ? -uvrot : uvrot;
+}
+
+float gpencil_decode_hardness(int packed_data)
+{
+  return float((uint(packed_data) & 0x3FC0000u) >> 18u) * (1.0 / 255.0);
+}
+
+vec2 gpencil_project_to_screenspace(vec4 v, vec4 viewport_size)
+{
+  return ((v.xy / v.w) * 0.5 + 0.5) * viewport_size.xy;
+}
+
+float gpencil_stroke_thickness_modulate(float thickness, vec4 ndc_pos, vec4 viewport_size)
+{
+  /* Modify stroke thickness by object and layer factors. */
+  thickness = max(1.0, thickness * gpThicknessScale + gpThicknessOffset);
+
+  if (gpThicknessIsScreenSpace) {
+    /* Multiply offset by view Z so that offset is constant in screenspace.
+     * (e.i: does not change with the distance to camera) */
+    thickness *= ndc_pos.w;
+  }
+  else {
+    /* World space point size. */
+    thickness *= gpThicknessWorldScale * ProjectionMatrix[1][1] * viewport_size.y;
+  }
+  return thickness;
+}
+
+float gpencil_clamp_small_stroke_thickness(float thickness, vec4 ndc_pos)
+{
+  /* To avoid aliasing artifacts, we clamp the line thickness and
+   * reduce its opacity in the fragment shader. */
+  float min_thickness = ndc_pos.w * 1.3;
+  thickness = max(min_thickness, thickness);
+
+  return thickness;
+}
+
+#ifdef GPU_VERTEX_SHADER
+
+/* Trick to detect if a drawcall is stroke or fill.
+ * This does mean that we need to draw an empty stroke segment before starting
+ * to draw the real stroke segments. */
+#  define GPENCIL_IS_STROKE_VERTEX (gl_InstanceID != 0)
+
+/**
+ * Returns value of gl_Position.
+ *
+ * To declare in vertex shader.
+ * in ivec4 ma, ma1, ma2, ma3;
+ * in vec4 pos, pos1, pos2, pos3, uv1, uv2, col1, col2, fcol1;
+ *
+ * All of these attributes are quad loaded the same way
+ * as GL_LINES_ADJACENCY would feed a geometry shader:
+ * - ma reference the previous adjacency point.
+ * - ma1 reference the current line first point.
+ * - ma2 reference the current line second point.
+ * - ma3 reference the next adjacency point.
+ * Note that we are rendering quad instances and not using any index buffer
+ *(except for fills).
+ *
+ * Material : x is material index, y is stroke_id, z is point_id,
+ *            w is aspect & rotation & hardness packed.
+ * Position : contains thickness in 4th component.
+ * UV : xy is UV for fills, z is U of stroke, w is strength.
+ *
+ *
+ * WARNING: Max attribute count is actually 14 because OSX OpenGL implementation
+ * considers gl_VertexID and gl_InstanceID as vertex attribute. (see T74536)
+ */
+vec4 gpencil_vertex(ivec4 ma,
+                    ivec4 ma1,
+                    ivec4 ma2,
+                    ivec4 ma3,
+                    vec4 pos,
+                    vec4 pos1,
+                    vec4 pos2,
+                    vec4 pos3,
+                    vec4 uv1,
+                    vec4 uv2,
+                    vec4 col1,
+                    vec4 col2,
+                    vec4 fcol1,
+                    vec4 viewport_size,
+                    gpMaterialFlag material_flags,
+                    vec2 alignment_rot,
+                    /* World Position. */
+                    out vec3 out_P,
+                    /* World Normal. */
+                    out vec3 out_N,
+                    /* Vertex Color. */
+                    out vec4 out_color,
+                    /* Stroke Strength. */
+                    out float out_strength,
+                    /* UV coordinates. */
+                    out vec2 out_uv,
+                    /* Screen-Space segment endpoints. */
+                    out vec4 out_sspos,
+                    /* Stroke aspect ratio. */
+                    out vec2 out_aspect,
+                    /* Stroke thickness (x: clamped, y: unclamped). */
+                    out vec2 out_thickness,
+                    /* Stroke hardness. */
+                    out float out_hardness)
+{
+#  define thickness1 pos1.w
+#  define thickness2 pos2.w
+#  define strength1 uv1.w
+#  define strength2 uv2.w
+/* Packed! need to be decoded. */
+#  define hardness1 ma1.w
+#  define hardness2 ma2.w
+#  define uvrot1 ma1.w
+#  define aspect1 ma1.w
+
+  vec4 out_ndc;
+
+  if (GPENCIL_IS_STROKE_VERTEX) {
+    bool is_dot = flag_test(material_flags, GP_STROKE_ALIGNMENT);
+    bool is_squares = !flag_test(material_flags, GP_STROKE_DOTS);
+
+    /* Special Case. Stroke with single vert are rendered as dots. Do not discard them. */
+    if (!is_dot && ma.x == -1 && ma2.x == -1) {
+      is_dot = true;
+      is_squares = false;
+    }
+
+    /* Endpoints, we discard the vertices. */
+    if (ma1.x == -1 || (!is_dot && ma2.x == -1)) {
+      /* We set the vertex at the camera origin to generate 0 fragments. */
+      out_ndc = vec4(0.0, 0.0, -3e36, 0.0);
+      return out_ndc;
+    }
+
+    /* Avoid using a vertex attribute for quad positioning. */
+    float x = float(gl_VertexID & 1) * 2.0 - 1.0; /* [-1..1] */
+    float y = float(gl_VertexID & 2) - 1.0;       /* [-1..1] */
+
+    bool use_curr = is_dot || (x == -1.0);
+
+    vec3 wpos_adj = transform_point(ModelMatrix, (use_curr) ? pos.xyz : pos3.xyz);
+    vec3 wpos1 = transform_point(ModelMatrix, pos1.xyz);
+    vec3 wpos2 = transform_point(ModelMatrix, pos2.xyz);
+
+    vec3 T;
+    if (is_dot) {
+      /* Shade as facing billboards. */
+      T = ViewMatrixInverse[0].xyz;
+    }
+    else if (use_curr && ma.x != -1) {
+      T = wpos1 - wpos_adj;
+    }
+    else {
+      T = wpos2 - wpos1;
+    }
+    T = safe_normalize(T);
+
+    vec3 B = cross(T, ViewMatrixInverse[2].xyz);
+    out_N = normalize(cross(B, T));
+
+    vec4 ndc_adj = point_world_to_ndc(wpos_adj);
+    vec4 ndc1 = point_world_to_ndc(wpos1);
+    vec4 ndc2 = point_world_to_ndc(wpos2);
+
+    out_ndc = (use_curr) ? ndc1 : ndc2;
+    out_P = (use_curr) ? wpos1 : wpos2;
+    out_strength = abs((use_curr) ? strength1 : strength2);
+
+    vec2 ss_adj = gpencil_project_to_screenspace(ndc_adj, viewport_size);
+    vec2 ss1 = gpencil_project_to_screenspace(ndc1, viewport_size);
+    vec2 ss2 = gpencil_project_to_screenspace(ndc2, viewport_size);
+    /* Screenspace Lines tangents. */
+    float line_len;
+    vec2 line = safe_normalize_len(ss2 - ss1, line_len);
+    vec2 line_adj = safe_normalize((use_curr) ? (ss1 - ss_adj) : (ss_adj - ss2));
+
+    float thickness = abs((use_curr) ? thickness1 : thickness2);
+    thickness = gpencil_stroke_thickness_modulate(thickness, out_ndc, viewport_size);
+    float clamped_thickness = gpencil_clamp_small_stroke_thickness(thickness, out_ndc);
+
+    out_uv = vec2(x, y) * 0.5 + 0.5;
+    out_hardness = gpencil_decode_hardness(use_curr ? hardness1 : hardness2);
+
+    if (is_dot) {
+      uint alignement_mode = material_flags & GP_STROKE_ALIGNMENT;
+
+      /* For one point strokes use object alignment. */
+      if (alignement_mode == GP_STROKE_ALIGNMENT_STROKE && ma.x == -1 && ma2.x == -1) {
+        alignement_mode = GP_STROKE_ALIGNMENT_OBJECT;
+      }
+
+      vec2 x_axis;
+      if (alignement_mode == GP_STROKE_ALIGNMENT_STROKE) {
+        x_axis = (ma2.x == -1) ? line_adj : line;
+      }
+      else if (alignement_mode == GP_STROKE_ALIGNMENT_FIXED) {
+        /* Default for no-material drawing. */
+        x_axis = vec2(1.0, 0.0);
+      }
+      else { /* GP_STROKE_ALIGNMENT_OBJECT */
+        vec4 ndc_x = point_world_to_ndc(wpos1 + ModelMatrix[0].xyz);
+        vec2 ss_x = gpencil_project_to_screenspace(ndc_x, viewport_size);
+        x_axis = safe_normalize(ss_x - ss1);
+      }
+
+      /* Rotation: Encoded as Cos + Sin sign. */
+      float uv_rot = gpencil_decode_uvrot(uvrot1);
+      float rot_sin = sqrt(max(0.0, 1.0 - uv_rot * uv_rot)) * sign(uv_rot);
+      float rot_cos = abs(uv_rot);
+      /* TODO(@fclem): Optimize these 2 matrix mul into one by only having one rotation angle and
+       * using a cosine approximation. */
+      x_axis = mat2(rot_cos, -rot_sin, rot_sin, rot_cos) * x_axis;
+      x_axis = mat2(alignment_rot.x, -alignment_rot.y, alignment_rot.y, alignment_rot.x) * x_axis;
+      /* Rotate 90° Counter-Clockwise. */
+      vec2 y_axis = vec2(-x_axis.y, x_axis.x);
+
+      out_aspect = gpencil_decode_aspect(aspect1);
+
+      x *= out_aspect.x;
+      y *= out_aspect.y;
+
+      /* Invert for vertex shader. */
+      out_aspect = 1.0 / out_aspect;
+
+      out_ndc.xy += (x * x_axis + y * y_axis) * viewport_size.zw * clamped_thickness;
+
+      out_sspos.xy = ss1;
+      out_sspos.zw = ss1 + x_axis * 0.5;
+      out_thickness.x = (is_squares) ? 1e18 : (clamped_thickness / out_ndc.w);
+      out_thickness.y = (is_squares) ? 1e18 : (thickness / out_ndc.w);
+    }
+    else {
+      bool is_stroke_start = (ma.x == -1 && x == -1);
+      bool is_stroke_end = (ma3.x == -1 && x == 1);
+
+      /* Mitter tangent vector. */
+      vec2 miter_tan = safe_normalize(line_adj + line);
+      float miter_dot = dot(miter_tan, line_adj);
+      /* Break corners after a certain angle to avoid really thick corners. */
+      const float miter_limit = 0.5; /* cos(60°) */
+      bool miter_break = (miter_dot < miter_limit);
+      miter_tan = (miter_break || is_stroke_start || is_stroke_end) ? line :
+                                                                      (miter_tan / miter_dot);
+      /* Rotate 90° Counter-Clockwise. */
+      vec2 miter = vec2(-miter_tan.y, miter_tan.x);
+
+      out_sspos.xy = ss1;
+      out_sspos.zw = ss2;
+      out_thickness.x = clamped_thickness / out_ndc.w;
+      out_thickness.y = thickness / out_ndc.w;
+      out_aspect = vec2(1.0);
+
+      vec2 screen_ofs = miter * y;
+
+      /* Reminder: we packed the cap flag into the sign of strength and thickness sign. */
+      if ((is_stroke_start && strength1 > 0.0) || (is_stroke_end && thickness1 > 0.0) ||
+          (miter_break && !is_stroke_start && !is_stroke_end)) {
+        screen_ofs += line * x;
+      }
+
+      out_ndc.xy += screen_ofs * viewport_size.zw * clamped_thickness;
+
+      out_uv.x = (use_curr) ? uv1.z : uv2.z;
+    }
+
+    out_color = (use_curr) ? col1 : col2;
+  }
+  else {
+    /* Fill vertex. */
+    out_P = transform_point(ModelMatrix, pos1.xyz);
+    out_ndc = point_world_to_ndc(out_P);
+    out_uv = uv1.xy;
+    out_thickness.x = 1e18;
+    out_thickness.y = 1e20;
+    out_hardness = 1.0;
+    out_aspect = vec2(1.0);
+    out_sspos = vec4(0.0);
+
+    /* Flat normal following camera and object bounds. */
+    vec3 V = cameraVec(ModelMatrix[3].xyz);
+    vec3 N = normal_world_to_object(V);
+    N *= OrcoTexCoFactors[1].xyz;
+    N = normal_object_to_world(N);
+    out_N = safe_normalize(N);
+
+    /* Decode fill opacity. */
+    out_color = vec4(fcol1.rgb, floor(fcol1.a / 10.0));
+    out_color.a /= 10000.0;
+
+    /* We still offset the fills a little to avoid overlaps */
+    out_ndc.z += 0.000002;
+  }
+
+#  undef thickness1
+#  undef thickness2
+#  undef strength1
+#  undef strength2
+#  undef hardness1
+#  undef hardness2
+#  undef uvrot1
+#  undef aspect1
+
+  return out_ndc;
+}
+
+vec4 gpencil_vertex(ivec4 ma,
+                    ivec4 ma1,
+                    ivec4 ma2,
+                    ivec4 ma3,
+                    vec4 pos,
+                    vec4 pos1,
+                    vec4 pos2,
+                    vec4 pos3,
+                    vec4 uv1,
+                    vec4 uv2,
+                    vec4 col1,
+                    vec4 col2,
+                    vec4 fcol1,
+                    vec4 viewport_size,
+                    out vec3 out_P,
+                    out vec3 out_N,
+                    out vec4 out_color,
+                    out float out_strength,
+                    out vec2 out_uv,
+                    out vec4 out_sspos,
+                    out vec2 out_aspect,
+                    out vec2 out_thickness,
+                    out float out_hardness)
+{
+  return gpencil_vertex(ma,
+                        ma1,
+                        ma2,
+                        ma3,
+                        pos,
+                        pos1,
+                        pos2,
+                        pos3,
+                        uv1,
+                        uv2,
+                        col1,
+                        col2,
+                        fcol1,
+                        viewport_size,
+                        0u,
+                        vec2(1.0, 0.0),
+                        out_P,
+                        out_N,
+                        out_color,
+                        out_strength,
+                        out_uv,
+                        out_sspos,
+                        out_aspect,
+                        out_thickness,
+                        out_hardness);
+}
+
+#endif
+
+#pragma BLENDER_REQUIRE(common_view_clipping_lib.glsl)
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+#pragma BLENDER_REQUIRE(common_gpencil_lib.glsl)
+
+uint outline_colorid_get(void)
+{
+  int flag = int(abs(ObjectInfo.w));
+  bool is_active = (flag & DRW_BASE_ACTIVE) != 0;
+
+  if (isTransform) {
+    return 0u; /* colorTransform */
+  }
+  else if (is_active) {
+    return 3u; /* colorActive */
+  }
+  else {
+    return 1u; /* colorSelect */
+  }
+
+  return 0u;
+}
+
+/* Replace top 2 bits (of the 16bit output) by outlineId.
+ * This leaves 16K different IDs to create outlines between objects.
+ * SHIFT = (32 - (16 - 2)) */
+#define SHIFT 18u
+
+void main()
+{
+  vec3 world_pos;
+  vec3 unused_N;
+  vec4 unused_color;
+  float unused_strength;
+  vec2 unused_uv;
+
+  gl_Position = gpencil_vertex(ma,
+                               ma1,
+                               ma2,
+                               ma3,
+                               pos,
+                               pos1,
+                               pos2,
+                               pos3,
+                               uv1,
+                               uv2,
+                               col1,
+                               col2,
+                               fcol1,
+                               vec4(drw_view.viewport_size, drw_view.viewport_size_inverse),
+                               world_pos,
+                               unused_N,
+                               unused_color,
+                               unused_strength,
+                               unused_uv,
+                               gp_interp.sspos,
+                               gp_interp.aspect,
+                               gp_interp.thickness,
+                               gp_interp.hardness);
+
+  /* Small bias to always be on top of the geom. */
+  gl_Position.z -= 1e-3;
+
+  /* ID 0 is nothing (background) */
+  interp.ob_id = uint(resource_handle + 1);
+
+  /* Should be 2 bits only [0..3]. */
+  uint outline_id = outline_colorid_get();
+
+  /* Combine for 16bit uint target. */
+  interp.ob_id = (outline_id << 14u) | ((interp.ob_id << SHIFT) >> SHIFT);
+
+  view_clipping_distances(world_pos);
+}
+
+[fragment shader]
+#version 430
+#extension GL_ARB_texture_gather: enable
+#ifdef GL_ARB_texture_gather
+#  define GPU_ARB_texture_gather
+#endif
+#extension GL_ARB_shader_draw_parameters : enable
+#define GPU_ARB_shader_draw_parameters
+#define gpu_BaseInstance gl_BaseInstanceARB
+#extension GL_ARB_gpu_shader5 : enable
+#define GPU_ARB_gpu_shader5
+#extension GL_ARB_texture_cube_map_array : enable
+#define GPU_ARB_texture_cube_map_array
+#extension GL_ARB_conservative_depth : enable
+#extension GL_ARB_shader_image_load_store: enable
+#extension GL_ARB_shading_language_420pack: enable
+#extension GL_AMD_vertex_shader_layer: enable
+#define gpu_Layer gl_Layer
+#define gpu_InstanceIndex (gl_InstanceID + gpu_BaseInstance)
+#define gpu_Array(_type) _type[]
+#define DFDX_SIGN 1.0
+#define DFDY_SIGN 1.0
+
+/* Texture format tokens -- Type explictness required by other Graphics APIs. */
+#define depth2D sampler2D
+#define depth2DArray sampler2DArray
+#define depth2DMS sampler2DMS
+#define depth2DMSArray sampler2DMSArray
+#define depthCube samplerCube
+#define depthCubeArray samplerCubeArray
+#define depth2DArrayShadow sampler2DArrayShadow
+
+/* Backend Functions. */
+#define select(A, B, mask) mix(A, B, mask)
+
+bool is_zero(vec2 A)
+{
+  return all(equal(A, vec2(0.0)));
+}
+
+bool is_zero(vec3 A)
+{
+  return all(equal(A, vec3(0.0)));
+}
+
+bool is_zero(vec4 A)
+{
+  return all(equal(A, vec4(0.0)));
+}
+#define GPU_SHADER
+#define GPU_INTEL
+#define OS_UNIX
+#define GPU_OPENGL
+#define GPU_FRAGMENT_SHADER
+#define DRW_GPENCIL_INFO 
+#define gpThicknessIsScreenSpace (gpThicknessWorldScale < 0.0)
+#define DRW_LEGACY_MODEL_MATRIX 
+#define UNIFORM_RESOURCE_ID 
+#define OBINFO_LIB 
+#define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id) 
+#define USE_GPU_SHADER_CREATE_INFO
+/* SPDX-License-Identifier: GPL-2.0-or-later
+ * Copyright 2022 Blender Foundation. All rights reserved. */
+
+/** \file
+ * \ingroup gpu
+ *
+ * Glue definition to make shared declaration of struct & functions work in both C / C++ and GLSL.
+ * We use the same vector and matrix types as Blender C++. Some math functions are defined to use
+ * the float version to match the GLSL syntax.
+ * This file can be used for C & C++ code and the syntax used should follow the same rules.
+ * Some preprocessing is done by the GPU back-end to make it GLSL compatible.
+ *
+ * IMPORTANT:
+ * - Always use `u` suffix for enum values. GLSL do not support implicit cast.
+ * - Define all values. This is in order to simplify custom pre-processor code.
+ * - (C++ only) Always use `uint32_t` as underlying type (`enum eMyEnum : uint32_t`).
+ * - (C only) do NOT use the enum type inside UBO/SSBO structs and use `uint` instead.
+ * - Use float suffix by default for float literals to avoid double promotion in C++.
+ * - Pack one float or int after a vec3/ivec3 to fulfill alignment rules.
+ *
+ * NOTE: Due to alignment restriction and buggy drivers, do not try to use mat3 inside structs.
+ * NOTE: (UBO only) Do not use arrays of float. They are padded to arrays of vec4 and are not worth
+ * it. This does not apply to SSBO.
+ *
+ * IMPORTANT: Do not forget to align mat4, vec3 and vec4 to 16 bytes, and vec2 to 8 bytes.
+ *
+ * NOTE: You can use bool type using bool1 a int boolean type matching the GLSL type.
+ */
+
+#ifdef GPU_SHADER
+#  define BLI_STATIC_ASSERT_ALIGN(type_, align_)
+#  define BLI_STATIC_ASSERT_SIZE(type_, size_)
+#  define static
+#  define inline
+#  define cosf cos
+#  define sinf sin
+#  define tanf tan
+#  define acosf acos
+#  define asinf asin
+#  define atanf atan
+#  define floorf floor
+#  define ceilf ceil
+#  define sqrtf sqrt
+#  define expf exp
+
+#  define float2 vec2
+#  define float3 vec3
+#  define float4 vec4
+#  define float4x4 mat4
+#  define int2 ivec2
+#  define int3 ivec3
+#  define int4 ivec4
+#  define uint2 uvec2
+#  define uint3 uvec3
+#  define uint4 uvec4
+#  define bool1 bool
+#  define bool2 bvec2
+#  define bool3 bvec3
+#  define bool4 bvec4
+
+#else /* C / C++ */
+#  pragma once
+
+#  include  BLI_assert.h 
+
+#  ifdef __cplusplus
+#    include  BLI_float4x4.hh 
+#    include  BLI_math_vec_types.hh 
+using blender::float2;
+using blender::float3;
+using blender::float4;
+using blender::float4x4;
+using blender::int2;
+using blender::int3;
+using blender::int4;
+using blender::uint2;
+using blender::uint3;
+using blender::uint4;
+using bool1 = int;
+using bool2 = blender::int2;
+using bool3 = blender::int3;
+using bool4 = blender::int4;
+
+#  else /* C */
+typedef float float2[2];
+typedef float float3[3];
+typedef float float4[4];
+typedef float float4x4[4][4];
+typedef int int2[2];
+typedef int int3[2];
+typedef int int4[4];
+typedef uint uint2[2];
+typedef uint uint3[3];
+typedef uint uint4[4];
+typedef int bool1;
+typedef int bool2[2];
+typedef int bool3[2];
+typedef int bool4[4];
+#  endif
+
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader_shared_utils.h 
+
+#  ifndef __cplusplus
+typedef struct gpMaterial gpMaterial;
+typedef struct gpLight gpLight;
+typedef enum gpMaterialFlag gpMaterialFlag;
+typedef enum gpLightType gpLightType;
+#  endif
+#endif
+
+#define  gpMaterialFlag  uint
+const uint 
+  GP_STROKE_ALIGNMENT_STROKE = 1u,
+  GP_STROKE_ALIGNMENT_OBJECT = 2u,
+  GP_STROKE_ALIGNMENT_FIXED = 3u,
+  GP_STROKE_ALIGNMENT = 0x3u,
+  GP_STROKE_OVERLAP = (1u << 2u),
+  GP_STROKE_TEXTURE_USE = (1u << 3u),
+  GP_STROKE_TEXTURE_STENCIL = (1u << 4u),
+  GP_STROKE_TEXTURE_PREMUL = (1u << 5u),
+  GP_STROKE_DOTS = (1u << 6u),
+  GP_STROKE_HOLDOUT = (1u << 7u),
+  GP_FILL_HOLDOUT = (1u << 8u),
+  GP_FILL_TEXTURE_USE = (1u << 10u),
+  GP_FILL_TEXTURE_PREMUL = (1u << 11u),
+  GP_FILL_TEXTURE_CLIP = (1u << 12u),
+  GP_FILL_GRADIENT_USE = (1u << 13u),
+  GP_FILL_GRADIENT_RADIAL = (1u << 14u),
+  GP_FILL_FLAGS = (GP_FILL_TEXTURE_USE | GP_FILL_TEXTURE_PREMUL | GP_FILL_TEXTURE_CLIP |
+                   GP_FILL_GRADIENT_USE | GP_FILL_GRADIENT_RADIAL | GP_FILL_HOLDOUT);
+
+#define  gpLightType  uint
+const uint 
+  GP_LIGHT_TYPE_POINT = 0u,
+  GP_LIGHT_TYPE_SPOT = 1u,
+  GP_LIGHT_TYPE_SUN = 2u,
+  GP_LIGHT_TYPE_AMBIENT = 3u;
+
+/* Avoid compiler funkiness with enum types not being strongly typed in C. */
+#ifndef GPU_SHADER
+#  define gpMaterialFlag uint
+#  define gpLightType uint
+#endif
+
+struct gpMaterial {
+  float4 stroke_color;
+  float4 fill_color;
+  float4 fill_mix_color;
+  float4 fill_uv_rot_scale;
+#ifndef GPU_SHADER
+  float2 fill_uv_offset;
+  float2 alignment_rot;
+  float stroke_texture_mix;
+  float stroke_u_scale;
+  float fill_texture_mix;
+  gpMaterialFlag flag;
+#else
+  /* Some drivers are completely messing the alignment or the fetches here.
+   * We are forced to pack these into vec4 otherwise we only get 0.0 as value. */
+  /* NOTE(@fclem): This was the case on MacOS OpenGL implementation.
+   * This might be fixed in newer APIs. */
+  float4 packed1;
+  float4 packed2;
+#  define _fill_uv_offset packed1.xy
+#  define _alignment_rot packed1.zw
+#  define _stroke_texture_mix packed2.x
+#  define _stroke_u_scale packed2.y
+#  define _fill_texture_mix packed2.z
+  /** NOTE(@fclem): Needs floatBitsToUint(). */
+#  define _flag packed2.w
+#endif
+};
+BLI_STATIC_ASSERT_ALIGN(gpMaterial, 16)
+
+struct gpLight {
+#ifndef GPU_SHADER
+  float3 color;
+  gpLightType type;
+  float3 right;
+  float spot_size;
+  float3 up;
+  float spot_blend;
+  float3 forward;
+  float _pad0;
+  float3 position;
+  float _pad1;
+#else
+  /* Some drivers are completely messing the alignment or the fetches here.
+   * We are forced to pack these into vec4 otherwise we only get 0.0 as value. */
+  /* NOTE(@fclem): This was the case on MacOS OpenGL implementation.
+   * This might be fixed in newer APIs. */
+  float4 packed0;
+  float4 packed1;
+  float4 packed2;
+  float4 packed3;
+  float4 packed4;
+#  define _color packed0.xyz
+#  define _type packed0.w
+#  define _right packed1.xyz
+#  define _spot_size packed1.w
+#  define _up packed2.xyz
+#  define _spot_blend packed2.w
+#  define _forward packed3.xyz
+#  define _position packed4.xyz
+#endif
+};
+BLI_STATIC_ASSERT_ALIGN(gpLight, 16)
+
+#ifndef GPU_SHADER
+#  undef gpMaterialFlag
+#  undef gpLightType
+#endif
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+
+#ifndef GPU_SHADER
+#  include  GPU_shader.h 
+#  include  GPU_shader_shared_utils.h 
+
+typedef struct ViewInfos ViewInfos;
+typedef struct ObjectMatrices ObjectMatrices;
+typedef struct ObjectInfos ObjectInfos;
+typedef struct VolumeInfos VolumeInfos;
+typedef struct CurvesInfos CurvesInfos;
+#endif
+
+#define DRW_SHADER_SHARED_H
+
+#define DRW_RESOURCE_CHUNK_LEN 512
+
+/* Define the maximum number of grid we allow in a volume UBO. */
+#define DRW_GRID_PER_VOLUME_MAX 16
+
+/* Define the maximum number of attribute we allow in a curves UBO.
+ * This should be kept in sync with `GPU_ATTR_MAX` */
+#define DRW_ATTRIBUTE_PER_CURVES_MAX 15
+
+struct ViewInfos {
+  /* View matrices */
+  float4x4 persmat;
+  float4x4 persinv;
+  float4x4 viewmat;
+  float4x4 viewinv;
+  float4x4 winmat;
+  float4x4 wininv;
+
+  float4 clip_planes[6];
+  float4 viewvecs[2];
+  /* Should not be here. Not view dependent (only main view). */
+  float4 viewcamtexcofac;
+
+  float2 viewport_size;
+  float2 viewport_size_inverse;
+
+  /** Frustum culling data. */
+  /** NOTE: vec3 arrays are padded to vec4. */
+  float4 frustum_corners[8];
+  float4 frustum_planes[6];
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+/* Do not override old definitions if the shader uses this header but not shader info. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(@fclem): Mass rename. */
+#  define ViewProjectionMatrix drw_view.persmat
+#  define ViewProjectionMatrixInverse drw_view.persinv
+#  define ViewMatrix drw_view.viewmat
+#  define ViewMatrixInverse drw_view.viewinv
+#  define ProjectionMatrix drw_view.winmat
+#  define ProjectionMatrixInverse drw_view.wininv
+#  define clipPlanes drw_view.clip_planes
+#  define ViewVecs drw_view.viewvecs
+#  define CameraTexCoFactors drw_view.viewcamtexcofac
+#endif
+
+struct ObjectMatrices {
+  float4x4 drw_modelMatrix;
+  float4x4 drw_modelMatrixInverse;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct ObjectInfos {
+  float4 drw_OrcoTexCoFactors[2];
+  float4 drw_ObjectColor;
+  float4 drw_Infos;
+};
+BLI_STATIC_ASSERT_ALIGN(ViewInfos, 16)
+
+struct VolumeInfos {
+  /* Object to grid-space. */
+  float4x4 grids_xform[DRW_GRID_PER_VOLUME_MAX];
+  /* NOTE: vec4 for alignment. Only float3 needed. */
+  float4 color_mul;
+  float density_scale;
+  float temperature_mul;
+  float temperature_bias;
+  float _pad;
+};
+BLI_STATIC_ASSERT_ALIGN(VolumeInfos, 16)
+
+struct CurvesInfos {
+  /* Per attribute scope, follows loading order.
+   * NOTE: uint as bool in GLSL is 4 bytes.
+   * NOTE: GLSL pad arrays of scalar to 16 bytes (std140). */
+  uint4 is_point_attribute[DRW_ATTRIBUTE_PER_CURVES_MAX];
+};
+BLI_STATIC_ASSERT_ALIGN(CurvesInfos, 16)
+
+#define OrcoTexCoFactors (drw_infos[resource_id].drw_OrcoTexCoFactors)
+#define ObjectInfo (drw_infos[resource_id].drw_Infos)
+#define ObjectColor (drw_infos[resource_id].drw_ObjectColor)
+
+/* Pass Resources. */
+layout(binding = 0, std140) uniform drw_view { ViewInfos _drw_view; };
+#define drw_view (_drw_view)
+
+/* Batch Resources. */
+layout(binding = 1, std140) uniform drw_infos { ObjectInfos _drw_infos[DRW_RESOURCE_CHUNK_LEN]; };
+#define drw_infos (_drw_infos)
+
+/* Push Constants. */
+uniform bool isTransform;
+uniform bool gpStrokeOrder3d;
+uniform vec4 gpDepthPlane;
+uniform float gpThicknessScale;
+uniform float gpThicknessWorldScale;
+uniform float gpThicknessOffset;
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+uniform int drw_ResourceID;
+uniform int drw_resourceChunk;
+
+
+/* Interfaces. */
+in overlay_outline_prepass_iface{
+  flat uint ob_id;
+}
+interp;
+in overlay_outline_prepass_gpencil_iface{
+  noperspective vec2 thickness;
+  noperspective float hardness;
+  flat vec2 aspect;
+  flat vec4 sspos;
+}
+gp_interp;
+layout(depth_any) out float gl_FragDepth;
+
+/* Outputs. */
+layout(location = 0) out uint out_object_id;
+
+
+/* WORKAROUND: to guard against double include in EEVEE. */
+#ifndef COMMON_VIEW_LIB_GLSL
+#define COMMON_VIEW_LIB_GLSL
+
+/* Temporary until we fully make the switch. */
+#if !defined(USE_GPU_SHADER_CREATE_INFO)
+
+#  define DRW_RESOURCE_CHUNK_LEN 512
+
+/* keep in sync with DRWManager.view_data */
+layout(std140) uniform viewBlock
+{
+  /* Same order as DRWViewportMatrixType */
+  mat4 ViewProjectionMatrix;
+  mat4 ViewProjectionMatrixInverse;
+  mat4 ViewMatrix;
+  mat4 ViewMatrixInverse;
+  mat4 ProjectionMatrix;
+  mat4 ProjectionMatrixInverse;
+
+  vec4 clipPlanes[6];
+
+  /* View frustum corners [NDC(-1.0, -1.0, -1.0) & NDC(1.0, 1.0, 1.0)].
+   * Fourth components are near and far values. */
+  vec4 ViewVecs[2];
+
+  /* TODO: move it elsewhere. */
+  vec4 CameraTexCoFactors;
+};
+
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef USE_GPU_SHADER_CREATE_INFO
+#  ifndef DRW_RESOURCE_CHUNK_LEN
+#    error Missing draw_view additional create info on shader create info
+#  endif
+#endif
+
+#define ViewNear (ViewVecs[0].w)
+#define ViewFar (ViewVecs[1].w)
+
+#define cameraForward ViewMatrixInverse[2].xyz
+#define cameraPos ViewMatrixInverse[3].xyz
+vec3 cameraVec(vec3 P)
+{
+  return ((ProjectionMatrix[3][3] == 0.0) ? normalize(cameraPos - P) : cameraForward);
+}
+#define viewCameraVec(vP) ((ProjectionMatrix[3][3] == 0.0) ? normalize(-vP) : vec3(0.0, 0.0, 1.0))
+
+#ifdef world_clip_planes_calc_clip_distance
+#  undef world_clip_planes_calc_clip_distance
+#  define world_clip_planes_calc_clip_distance(p) \
+    _world_clip_planes_calc_clip_distance(p, clipPlanes)
+#endif
+
+#ifdef COMMON_GLOBALS_LIB
+/* TODO move to overlay engine. */
+float mul_project_m4_v3_zfac(in vec3 co)
+{
+  return pixelFac * ((ViewProjectionMatrix[0][3] * co.x) + (ViewProjectionMatrix[1][3] * co.y) +
+                     (ViewProjectionMatrix[2][3] * co.z) + ViewProjectionMatrix[3][3]);
+}
+#endif
+
+/* Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+mat4 extract_matrix_packed_data(mat4 mat, out vec4 dataA, out vec4 dataB)
+{
+  const float div = 1.0 / 255.0;
+  int a = int(mat[0][3]);
+  int b = int(mat[1][3]);
+  int c = int(mat[2][3]);
+  int d = int(mat[3][3]);
+  dataA = vec4(a & 0xFF, a >> 8, b & 0xFF, b >> 8) * div;
+  dataB = vec4(c & 0xFF, c >> 8, d & 0xFF, d >> 8) * div;
+  mat[0][3] = mat[1][3] = mat[2][3] = 0.0;
+  mat[3][3] = 1.0;
+  return mat;
+}
+
+/* Same here, Not the right place but need to be common to all overlay's.
+ * TODO: Split to an overlay lib. */
+/* edge_start and edge_pos needs to be in the range [0..sizeViewport]. */
+vec4 pack_line_data(vec2 frag_co, vec2 edge_start, vec2 edge_pos)
+{
+  vec2 edge = edge_start - edge_pos;
+  float len = length(edge);
+  if (len > 0.0) {
+    edge /= len;
+    vec2 perp = vec2(-edge.y, edge.x);
+    float dist = dot(perp, frag_co - edge_start);
+    /* Add 0.1 to diffenrentiate with cleared pixels. */
+    return vec4(perp * 0.5 + 0.5, dist * 0.25 + 0.5 + 0.1, 1.0);
+  }
+  else {
+    /* Default line if the origin is perfectly aligned with a pixel. */
+    return vec4(1.0, 0.0, 0.5 + 0.1, 1.0);
+  }
+}
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+uniform int drw_resourceChunk;
+#endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#ifdef GPU_VERTEX_SHADER
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+
+/* clang-format off */
+#    if defined(IN_PLACE_INSTANCES) || defined(INSTANCED_ATTR) || defined(DRW_LEGACY_MODEL_MATRIX) || defined(GPU_DEPRECATED_AMD_DRIVER)
+/* clang-format on */
+/* When drawing instances of an object at the same position. */
+#      define instanceId 0
+#    else
+#      define instanceId gl_InstanceID
+#    endif
+
+#    if defined(UNIFORM_RESOURCE_ID)
+/* This is in the case we want to do a special instance drawcall for one object but still want to
+ * have the right resourceId and all the correct ubo datas. */
+uniform int drw_ResourceID;
+#      define resource_id drw_ResourceID
+#    else
+#      define resource_id (gpu_BaseInstance + instanceId)
+#    endif
+
+/* Use this to declare and pass the value if
+ * the fragment shader uses the resource_id. */
+#    if defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    elif defined(USE_GEOMETRY_SHADER)
+#      define RESOURCE_ID_VARYING flat out int resourceIDGeom;
+#      define PASS_RESOURCE_ID resourceIDGeom = resource_id;
+#    else
+#      define RESOURCE_ID_VARYING flat out int resourceIDFrag;
+#      define PASS_RESOURCE_ID resourceIDFrag = resource_id;
+#    endif
+
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif /* GPU_VERTEX_SHADER */
+
+/* Temporary until we fully make the switch. */
+#ifdef USE_GPU_SHADER_CREATE_INFO
+/* TODO(fclem): Rename PASS_RESOURCE_ID to DRW_RESOURCE_ID_VARYING_SET */
+#  if defined(UNIFORM_RESOURCE_ID)
+#    define resource_id drw_ResourceID
+#    define PASS_RESOURCE_ID
+
+#  elif defined(GPU_VERTEX_SHADER)
+#    define resource_id gpu_InstanceIndex
+#    define PASS_RESOURCE_ID drw_ResourceID_iface.resource_index = resource_id;
+
+#  elif defined(GPU_GEOMETRY_SHADER)
+#    define resource_id drw_ResourceID_iface_in[0].index
+#    define PASS_RESOURCE_ID drw_ResourceID_iface_out.resource_index = resource_id;
+
+#  elif defined(GPU_FRAGMENT_SHADER)
+#    define resource_id drw_ResourceID_iface.resource_index
+#  endif
+
+/* TODO(fclem): Remove. */
+#  define RESOURCE_ID_VARYING
+
+#else
+/* If used in a fragment / geometry shader, we pass
+ * resource_id as varying. */
+#  ifdef GPU_GEOMETRY_SHADER
+/* TODO(fclem): Remove. This is getting ridiculous. */
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+#      define RESOURCE_ID_VARYING \
+        flat out int resourceIDFrag; \
+        flat in int resourceIDGeom[];
+#    else
+#      define RESOURCE_ID_VARYING
+#    endif
+
+#    define resource_id resourceIDGeom
+#    define PASS_RESOURCE_ID resourceIDFrag = resource_id[0];
+#  endif
+
+#  if defined(GPU_FRAGMENT_SHADER)
+#    if !defined(EEVEE_GENERATED_INTERFACE)
+flat in int resourceIDFrag;
+#    endif
+#    define resource_id resourceIDFrag
+#  endif
+#endif
+
+/* Breaking this across multiple lines causes issues for some older GLSL compilers. */
+/* clang-format off */
+#if !defined(GPU_INTEL) && !defined(GPU_DEPRECATED_AMD_DRIVER) && (!defined(OS_MAC) || defined(GPU_METAL)) && !defined(INSTANCED_ATTR) && !defined(DRW_LEGACY_MODEL_MATRIX)
+/* clang-format on */
+
+/* Temporary until we fully make the switch. */
+#  ifndef DRW_SHADER_SHARED_H
+
+struct ObjectMatrices {
+  mat4 drw_modelMatrix;
+  mat4 drw_modelMatrixInverse;
+};
+#  endif /* DRW_SHADER_SHARED_H */
+
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+layout(std140) uniform modelBlock
+{
+  ObjectMatrices drw_matrices[DRW_RESOURCE_CHUNK_LEN];
+};
+
+#    define ModelMatrix (drw_matrices[resource_id].drw_modelMatrix)
+#    define ModelMatrixInverse (drw_matrices[resource_id].drw_modelMatrixInverse)
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#else /* GPU_INTEL */
+
+/* Temporary until we fully make the switch. */
+#  ifndef USE_GPU_SHADER_CREATE_INFO
+/* Intel GPU seems to suffer performance impact when the model matrix is in UBO storage.
+ * So for now we just force using the legacy path. */
+/* Note that this is also a workaround of a problem on osx (amd or nvidia)
+ * and older amd driver on windows. */
+uniform mat4 ModelMatrix;
+uniform mat4 ModelMatrixInverse;
+#  endif /* USE_GPU_SHADER_CREATE_INFO */
+
+#endif
+
+/* Temporary until we fully make the switch. */
+#ifndef USE_GPU_SHADER_CREATE_INFO
+#  define resource_handle (drw_resourceChunk * DRW_RESOURCE_CHUNK_LEN + resource_id)
+#endif
+
+/** Transform shortcuts. */
+/* Rule of thumb: Try to reuse world positions and normals because converting through viewspace
+ * will always be decomposed in at least 2 matrix operation. */
+
+/**
+ * Some clarification:
+ * Usually Normal matrix is transpose(inverse(ViewMatrix * ModelMatrix))
+ *
+ * But since it is slow to multiply matrices we decompose it. Decomposing
+ * inversion and transposition both invert the product order leaving us with
+ * the same original order:
+ * transpose(ViewMatrixInverse) * transpose(ModelMatrixInverse)
+ *
+ * Knowing that the view matrix is orthogonal, the transpose is also the inverse.
+ * NOTE: This is only valid because we are only using the mat3 of the ViewMatrixInverse.
+ * ViewMatrix * transpose(ModelMatrixInverse)
+ */
+#define NormalMatrix transpose(mat3(ModelMatrixInverse))
+#define NormalMatrixInverse transpose(mat3(ModelMatrix))
+
+#define normal_object_to_view(n) (mat3(ViewMatrix) * (NormalMatrix * n))
+#define normal_object_to_world(n) (NormalMatrix * n)
+#define normal_world_to_object(n) (NormalMatrixInverse * n)
+#define normal_world_to_view(n) (mat3(ViewMatrix) * n)
+#define normal_view_to_world(n) (mat3(ViewMatrixInverse) * n)
+
+#define point_object_to_ndc(p) (ViewProjectionMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0))
+#define point_object_to_view(p) ((ViewMatrix * vec4((ModelMatrix * vec4(p, 1.0)).xyz, 1.0)).xyz)
+#define point_object_to_world(p) ((ModelMatrix * vec4(p, 1.0)).xyz)
+#define point_view_to_ndc(p) (ProjectionMatrix * vec4(p, 1.0))
+#define point_view_to_object(p) ((ModelMatrixInverse * (ViewMatrixInverse * vec4(p, 1.0))).xyz)
+#define point_view_to_world(p) ((ViewMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_ndc(p) (ViewProjectionMatrix * vec4(p, 1.0))
+#define point_world_to_object(p) ((ModelMatrixInverse * vec4(p, 1.0)).xyz)
+#define point_world_to_view(p) ((ViewMatrix * vec4(p, 1.0)).xyz)
+
+/* Due to some shader compiler bug, we somewhat need to access gl_VertexID
+ * to make vertex shaders work. even if it's actually dead code. */
+#if defined(GPU_INTEL) && defined(GPU_OPENGL)
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND gl_Position.x = float(gl_VertexID);
+#else
+#  define GPU_INTEL_VERTEX_SHADER_WORKAROUND
+#endif
+
+#define DRW_BASE_SELECTED (1 << 1)
+#define DRW_BASE_FROM_DUPLI (1 << 2)
+#define DRW_BASE_FROM_SET (1 << 3)
+#define DRW_BASE_ACTIVE (1 << 4)
+
+/* ---- Opengl Depth conversion ---- */
+
+float linear_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zn * zf) / (z * (zn - zf) + zf);
+  }
+  else {
+    return (z * 2.0 - 1.0) * zf;
+  }
+}
+
+float buffer_depth(bool is_persp, float z, float zf, float zn)
+{
+  if (is_persp) {
+    return (zf * (zn - z)) / (z * (zn - zf));
+  }
+  else {
+    return (z / (zf * 2.0)) + 0.5;
+  }
+}
+
+float get_view_z_from_depth(float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = 2.0 * depth - 1.0;
+    return -ProjectionMatrix[3][2] / (d + ProjectionMatrix[2][2]);
+  }
+  else {
+    return ViewVecs[0].z + depth * ViewVecs[1].z;
+  }
+}
+
+float get_depth_from_view_z(float z)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    float d = (-ProjectionMatrix[3][2] / z) - ProjectionMatrix[2][2];
+    return d * 0.5 + 0.5;
+  }
+  else {
+    return (z - ViewVecs[0].z) / ViewVecs[1].z;
+  }
+}
+
+vec2 get_uvs_from_view(vec3 view)
+{
+  vec4 ndc = ProjectionMatrix * vec4(view, 1.0);
+  return (ndc.xy / ndc.w) * 0.5 + 0.5;
+}
+
+vec3 get_view_space_from_depth(vec2 uvcoords, float depth)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return vec3(ViewVecs[0].xy + uvcoords * ViewVecs[1].xy, 1.0) * get_view_z_from_depth(depth);
+  }
+  else {
+    return ViewVecs[0].xyz + vec3(uvcoords, depth) * ViewVecs[1].xyz;
+  }
+}
+
+vec3 get_world_space_from_depth(vec2 uvcoords, float depth)
+{
+  return (ViewMatrixInverse * vec4(get_view_space_from_depth(uvcoords, depth), 1.0)).xyz;
+}
+
+vec3 get_view_vector_from_screen_uv(vec2 uv)
+{
+  if (ProjectionMatrix[3][3] == 0.0) {
+    return normalize(vec3(ViewVecs[0].xy + uv * ViewVecs[1].xy, 1.0));
+  }
+  else {
+    return vec3(0.0, 0.0, 1.0);
+  }
+}
+
+#endif /* COMMON_VIEW_LIB_GLSL */
+
+/* WORKAROUND: to guard against double include in EEVEE. */
+#ifndef COMMON_MATH_LIB_GLSL
+#define COMMON_MATH_LIB_GLSL
+
+/* ---------------------------------------------------------------------- */
+/** \name Common Math Utilities
+ * \{ */
+
+#define M_PI 3.14159265358979323846      /* pi */
+#define M_2PI 6.28318530717958647692     /* 2*pi */
+#define M_PI_2 1.57079632679489661923    /* pi/2 */
+#define M_PI_4 0.78539816339744830962    /* pi/4 */
+#define M_1_PI 0.318309886183790671538   /* 1/pi */
+#define M_1_2PI 0.159154943091895335768  /* 1/(2*pi) */
+#define M_1_PI2 0.101321183642337771443  /* 1/(pi^2) */
+#define M_SQRT2 1.41421356237309504880   /* sqrt(2) */
+#define M_SQRT1_2 0.70710678118654752440 /* 1/sqrt(2) */
+#define FLT_MAX 3.402823e+38
+
+vec3 mul(mat3 m, vec3 v)
+{
+  return m * v;
+}
+mat3 mul(mat3 m1, mat3 m2)
+{
+  return m1 * m2;
+}
+vec3 transform_direction(mat4 m, vec3 v)
+{
+  return mat3(m) * v;
+}
+vec3 transform_point(mat4 m, vec3 v)
+{
+  return (m * vec4(v, 1.0)).xyz;
+}
+vec3 project_point(mat4 m, vec3 v)
+{
+  vec4 tmp = m * vec4(v, 1.0);
+  return tmp.xyz / tmp.w;
+}
+
+mat2 rot2_from_angle(float a)
+{
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+#define min3(a, b, c) min(a, min(b, c))
+#define min4(a, b, c, d) min(a, min3(b, c, d))
+#define min5(a, b, c, d, e) min(a, min4(b, c, d, e))
+#define min6(a, b, c, d, e, f) min(a, min5(b, c, d, e, f))
+#define min7(a, b, c, d, e, f, g) min(a, min6(b, c, d, e, f, g))
+#define min8(a, b, c, d, e, f, g, h) min(a, min7(b, c, d, e, f, g, h))
+#define min9(a, b, c, d, e, f, g, h, i) min(a, min8(b, c, d, e, f, g, h, i))
+
+#define max3(a, b, c) max(a, max(b, c))
+#define max4(a, b, c, d) max(a, max3(b, c, d))
+#define max5(a, b, c, d, e) max(a, max4(b, c, d, e))
+#define max6(a, b, c, d, e, f) max(a, max5(b, c, d, e, f))
+#define max7(a, b, c, d, e, f, g) max(a, max6(b, c, d, e, f, g))
+#define max8(a, b, c, d, e, f, g, h) max(a, max7(b, c, d, e, f, g, h))
+#define max9(a, b, c, d, e, f, g, h, i) max(a, max8(b, c, d, e, f, g, h, i))
+
+#define avg3(a, b, c) (a + b + c) * (1.0 / 3.0)
+#define avg4(a, b, c, d) (a + b + c + d) * (1.0 / 4.0)
+#define avg5(a, b, c, d, e) (a + b + c + d + e) * (1.0 / 5.0)
+#define avg6(a, b, c, d, e, f) (a + b + c + d + e + f) * (1.0 / 6.0)
+#define avg7(a, b, c, d, e, f, g) (a + b + c + d + e + f + g) * (1.0 / 7.0)
+#define avg8(a, b, c, d, e, f, g, h) (a + b + c + d + e + f + g + h) * (1.0 / 8.0)
+#define avg9(a, b, c, d, e, f, g, h, i) (a + b + c + d + e + f + g + h + i) * (1.0 / 9.0)
+
+/* clang-format off */
+#define min_v2(v) min((v).x, (v).y)
+#define min_v3(v) min((v).x, min((v).y, (v).z))
+#define min_v4(v) min(min((v).x, (v).y), min((v).z, (v).w))
+#define max_v2(v) max((v).x, (v).y)
+#define max_v3(v) max((v).x, max((v).y, (v).z))
+#define max_v4(v) max(max((v).x, (v).y), max((v).z, (v).w))
+
+float sum(vec2 v) { return dot(vec2(1.0), v); }
+float sum(vec3 v) { return dot(vec3(1.0), v); }
+float sum(vec4 v) { return dot(vec4(1.0), v); }
+
+float avg(vec2 v) { return dot(vec2(1.0 / 2.0), v); }
+float avg(vec3 v) { return dot(vec3(1.0 / 3.0), v); }
+float avg(vec4 v) { return dot(vec4(1.0 / 4.0), v); }
+
+float safe_rcp(float a) { return (a != 0.0) ? (1.0 / a) : 0.0; }
+vec2 safe_rcp(vec2 a) { return select(vec2(0.0), (1.0 / a), notEqual(a, vec2(0.0))); }
+vec3 safe_rcp(vec3 a) { return select(vec3(0.0), (1.0 / a), notEqual(a, vec3(0.0))); }
+vec4 safe_rcp(vec4 a) { return select(vec4(0.0), (1.0 / a), notEqual(a, vec4(0.0))); }
+
+float safe_sqrt(float a) { return sqrt(max(a, 0.0)); }
+
+float safe_acos(float a) { return acos(clamp(a, -1.0, 1.0)); }
+
+float sqr(float a) { return a * a; }
+vec2 sqr(vec2 a) { return a * a; }
+vec3 sqr(vec3 a) { return a * a; }
+vec4 sqr(vec4 a) { return a * a; }
+
+/* Use manual powers for fixed powers. pow() can have unpredictable results on some implementations.
+ * (see T87369, T87541) */
+float pow6(float x) { return sqr(sqr(x) * x); }
+float pow8(float x) { return sqr(sqr(sqr(x))); }
+
+float len_squared(vec3 a) { return dot(a, a); }
+float len_squared(vec2 a) { return dot(a, a); }
+
+bool flag_test(uint flag, uint val) { return (flag & val) != 0u; }
+bool flag_test(int flag, uint val) { return flag_test(uint(flag), val); }
+bool flag_test(int flag, int val) { return (flag & val) != 0; }
+
+void set_flag_from_test(inout uint value, bool test, uint flag) { if (test) { value |= flag; } else { value &= ~flag; } }
+void set_flag_from_test(inout int value, bool test, int flag) { if (test) { value |= flag; } else { value &= ~flag; } }
+
+#define weighted_sum(val0, val1, val2, val3, weights) ((val0 * weights[0] + val1 * weights[1] + val2 * weights[2] + val3 * weights[3]) * safe_rcp(sum(weights)));
+#define weighted_sum_array(val, weights) ((val[0] * weights[0] + val[1] * weights[1] + val[2] * weights[2] + val[3] * weights[3]) * safe_rcp(sum(weights)));
+
+/* clang-format on */
+
+#define saturate(a) clamp(a, 0.0, 1.0)
+
+#define in_range_inclusive(val, min_v, max_v) \
+  (all(greaterThanEqual(val, min_v)) && all(lessThanEqual(val, max_v)))
+#define in_range_exclusive(val, min_v, max_v) \
+  (all(greaterThan(val, min_v)) && all(lessThan(val, max_v)))
+#define in_texture_range(texel, tex) \
+  (all(greaterThanEqual(texel, ivec2(0))) && all(lessThan(texel, textureSize(tex, 0).xy)))
+
+uint divide_ceil_u(uint visible_count, uint divisor)
+{
+  return (visible_count + (divisor - 1u)) / divisor;
+}
+
+int divide_ceil_i(int visible_count, int divisor)
+{
+  return (visible_count + (divisor - 1)) / divisor;
+}
+
+uint bit_field_mask(uint bit_width, uint bit_min)
+{
+  /* Cannot bit shift more than 31 positions. */
+  uint mask = (bit_width > 31u) ? 0x0u : (0xFFFFFFFFu << bit_width);
+  return ~mask << bit_min;
+}
+
+uvec2 unpackUvec2x16(uint data)
+{
+  return (uvec2(data) >> uvec2(0u, 16u)) & uvec2(0xFFFFu);
+}
+
+uint packUvec2x16(uvec2 data)
+{
+  data = (data & 0xFFFFu) << uvec2(0u, 16u);
+  return data.x | data.y;
+}
+
+uvec4 unpackUvec4x8(uint data)
+{
+  return (uvec4(data) >> uvec4(0u, 8u, 16u, 24u)) & uvec4(0xFFu);
+}
+
+uint packUvec4x8(uvec4 data)
+{
+  data = (data & 0xFFu) << uvec4(0u, 8u, 16u, 24u);
+  return data.x | data.y | data.z | data.w;
+}
+
+float distance_squared(vec2 a, vec2 b)
+{
+  a -= b;
+  return dot(a, a);
+}
+
+float distance_squared(vec3 a, vec3 b)
+{
+  a -= b;
+  return dot(a, a);
+}
+
+vec3 safe_normalize(vec3 v)
+{
+  float len = length(v);
+  if (isnan(len) || len == 0.0) {
+    return vec3(1.0, 0.0, 0.0);
+  }
+  return v / len;
+}
+
+vec2 safe_normalize_len(vec2 v, out float len)
+{
+  len = length(v);
+  if (isnan(len) || len == 0.0) {
+    return vec2(1.0, 0.0);
+  }
+  return v / len;
+}
+
+vec2 safe_normalize(vec2 v)
+{
+  float len;
+  return safe_normalize_len(v, len);
+}
+
+vec3 normalize_len(vec3 v, out float len)
+{
+  len = length(v);
+  return v / len;
+}
+
+vec4 safe_color(vec4 c)
+{
+  /* Clamp to avoid black square artifacts if a pixel goes NaN. */
+  return clamp(c, vec4(0.0), vec4(1e20)); /* 1e20 arbitrary. */
+}
+vec3 safe_color(vec3 c)
+{
+  /* Clamp to avoid black square artifacts if a pixel goes NaN. */
+  return clamp(c, vec3(0.0), vec3(1e20)); /* 1e20 arbitrary. */
+}
+
+/** \} */
+
+/* ---------------------------------------------------------------------- */
+/** \name Fast Math
+ * \{ */
+
+/* [Drobot2014a] Low Level Optimizations for GCN */
+float fast_sqrt(float v)
+{
+  return intBitsToFloat(0x1fbd1df5 + (floatBitsToInt(v) >> 1));
+}
+
+vec2 fast_sqrt(vec2 v)
+{
+  return intBitsToFloat(0x1fbd1df5 + (floatBitsToInt(v) >> 1));
+}
+
+/* [Eberly2014] GPGPU Programming for Games and Science */
+float fast_acos(float v)
+{
+  float res = -0.156583 * abs(v) + M_PI_2;
+  res *= fast_sqrt(1.0 - abs(v));
+  return (v >= 0) ? res : M_PI - res;
+}
+
+vec2 fast_acos(vec2 v)
+{
+  vec2 res = -0.156583 * abs(v) + M_PI_2;
+  res *= fast_sqrt(1.0 - abs(v));
+  v.x = (v.x >= 0) ? res.x : M_PI - res.x;
+  v.y = (v.y >= 0) ? res.y : M_PI - res.y;
+  return v;
+}
+
+/** \} */
+
+/*
+ * For debugging purpose mainly.
+ * From https://www.shadertoy.com/view/4dsSzr
+ * By Morgan McGuire @morgan3d, http://graphicscodex.com
+ * Reuse permitted under the BSD license.
+ */
+vec3 neon_gradient(float t)
+{
+  return clamp(vec3(t * 1.3 + 0.1, sqr(abs(0.43 - t) * 1.7), (1.0 - t) * 1.7), 0.0, 1.0);
+}
+vec3 heatmap_gradient(float t)
+{
+  float a = pow(t, 1.5) * 0.8 + 0.2;
+  float b = smoothstep(0.0, 0.35, t) + t * 0.5;
+  float c = smoothstep(0.5, 1.0, t);
+  float d = max(1.0 - t * 1.7, t * 7.0 - 6.0);
+  return saturate(a * vec3(b, c, d));
+}
+vec3 hue_gradient(float t)
+{
+  vec3 p = abs(fract(t + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return (clamp(p - 1.0, 0.0, 1.0));
+}
+
+#endif /* COMMON_MATH_LIB_GLSL */
+
+#pragma BLENDER_REQUIRE(common_view_lib.glsl)
+#pragma BLENDER_REQUIRE(common_math_lib.glsl)
+
+#ifndef DRW_GPENCIL_INFO
+#  error Missing additional info draw_gpencil
+#endif
+
+#ifdef GPU_FRAGMENT_SHADER
+float gpencil_stroke_round_cap_mask(vec2 p1, vec2 p2, vec2 aspect, float thickness, float hardfac)
+{
+  /* We create our own uv space to avoid issues with triangulation and linear
+   * interpolation artifacts. */
+  vec2 line = p2.xy - p1.xy;
+  vec2 pos = gl_FragCoord.xy - p1.xy;
+  float line_len = length(line);
+  float half_line_len = line_len * 0.5;
+  /* Normalize */
+  line = (line_len > 0.0) ? (line / line_len) : vec2(1.0, 0.0);
+  /* Create a uv space that englobe the whole segment into a capsule. */
+  vec2 uv_end;
+  uv_end.x = max(abs(dot(line, pos) - half_line_len) - half_line_len, 0.0);
+  uv_end.y = dot(vec2(-line.y, line.x), pos);
+  /* Divide by stroke radius. */
+  uv_end /= thickness;
+  uv_end *= aspect;
+
+  float dist = clamp(1.0 - length(uv_end) * 2.0, 0.0, 1.0);
+  if (hardfac > 0.999) {
+    return step(1e-8, dist);
+  }
+  else {
+    /* Modulate the falloff profile */
+    float hardness = 1.0 - hardfac;
+    dist = pow(dist, mix(0.01, 10.0, hardness));
+    return smoothstep(0.0, 1.0, dist);
+  }
+}
+#endif
+
+vec2 gpencil_decode_aspect(int packed_data)
+{
+  float asp = float(uint(packed_data) & 0x1FFu) * (1.0 / 255.0);
+  return (asp > 1.0) ? vec2(1.0, (asp - 1.0)) : vec2(asp, 1.0);
+}
+
+float gpencil_decode_uvrot(int packed_data)
+{
+  uint udata = uint(packed_data);
+  float uvrot = 1e-8 + float((udata & 0x1FE00u) >> 9u) * (1.0 / 255.0);
+  return ((udata & 0x20000u) != 0u) ? -uvrot : uvrot;
+}
+
+float gpencil_decode_hardness(int packed_data)
+{
+  return float((uint(packed_data) & 0x3FC0000u) >> 18u) * (1.0 / 255.0);
+}
+
+vec2 gpencil_project_to_screenspace(vec4 v, vec4 viewport_size)
+{
+  return ((v.xy / v.w) * 0.5 + 0.5) * viewport_size.xy;
+}
+
+float gpencil_stroke_thickness_modulate(float thickness, vec4 ndc_pos, vec4 viewport_size)
+{
+  /* Modify stroke thickness by object and layer factors. */
+  thickness = max(1.0, thickness * gpThicknessScale + gpThicknessOffset);
+
+  if (gpThicknessIsScreenSpace) {
+    /* Multiply offset by view Z so that offset is constant in screenspace.
+     * (e.i: does not change with the distance to camera) */
+    thickness *= ndc_pos.w;
+  }
+  else {
+    /* World space point size. */
+    thickness *= gpThicknessWorldScale * ProjectionMatrix[1][1] * viewport_size.y;
+  }
+  return thickness;
+}
+
+float gpencil_clamp_small_stroke_thickness(float thickness, vec4 ndc_pos)
+{
+  /* To avoid aliasing artifacts, we clamp the line thickness and
+   * reduce its opacity in the fragment shader. */
+  float min_thickness = ndc_pos.w * 1.3;
+  thickness = max(min_thickness, thickness);
+
+  return thickness;
+}
+
+#ifdef GPU_VERTEX_SHADER
+
+/* Trick to detect if a drawcall is stroke or fill.
+ * This does mean that we need to draw an empty stroke segment before starting
+ * to draw the real stroke segments. */
+#  define GPENCIL_IS_STROKE_VERTEX (gl_InstanceID != 0)
+
+/**
+ * Returns value of gl_Position.
+ *
+ * To declare in vertex shader.
+ * in ivec4 ma, ma1, ma2, ma3;
+ * in vec4 pos, pos1, pos2, pos3, uv1, uv2, col1, col2, fcol1;
+ *
+ * All of these attributes are quad loaded the same way
+ * as GL_LINES_ADJACENCY would feed a geometry shader:
+ * - ma reference the previous adjacency point.
+ * - ma1 reference the current line first point.
+ * - ma2 reference the current line second point.
+ * - ma3 reference the next adjacency point.
+ * Note that we are rendering quad instances and not using any index buffer
+ *(except for fills).
+ *
+ * Material : x is material index, y is stroke_id, z is point_id,
+ *            w is aspect & rotation & hardness packed.
+ * Position : contains thickness in 4th component.
+ * UV : xy is UV for fills, z is U of stroke, w is strength.
+ *
+ *
+ * WARNING: Max attribute count is actually 14 because OSX OpenGL implementation
+ * considers gl_VertexID and gl_InstanceID as vertex attribute. (see T74536)
+ */
+vec4 gpencil_vertex(ivec4 ma,
+                    ivec4 ma1,
+                    ivec4 ma2,
+                    ivec4 ma3,
+                    vec4 pos,
+                    vec4 pos1,
+                    vec4 pos2,
+                    vec4 pos3,
+                    vec4 uv1,
+                    vec4 uv2,
+                    vec4 col1,
+                    vec4 col2,
+                    vec4 fcol1,
+                    vec4 viewport_size,
+                    gpMaterialFlag material_flags,
+                    vec2 alignment_rot,
+                    /* World Position. */
+                    out vec3 out_P,
+                    /* World Normal. */
+                    out vec3 out_N,
+                    /* Vertex Color. */
+                    out vec4 out_color,
+                    /* Stroke Strength. */
+                    out float out_strength,
+                    /* UV coordinates. */
+                    out vec2 out_uv,
+                    /* Screen-Space segment endpoints. */
+                    out vec4 out_sspos,
+                    /* Stroke aspect ratio. */
+                    out vec2 out_aspect,
+                    /* Stroke thickness (x: clamped, y: unclamped). */
+                    out vec2 out_thickness,
+                    /* Stroke hardness. */
+                    out float out_hardness)
+{
+#  define thickness1 pos1.w
+#  define thickness2 pos2.w
+#  define strength1 uv1.w
+#  define strength2 uv2.w
+/* Packed! need to be decoded. */
+#  define hardness1 ma1.w
+#  define hardness2 ma2.w
+#  define uvrot1 ma1.w
+#  define aspect1 ma1.w
+
+  vec4 out_ndc;
+
+  if (GPENCIL_IS_STROKE_VERTEX) {
+    bool is_dot = flag_test(material_flags, GP_STROKE_ALIGNMENT);
+    bool is_squares = !flag_test(material_flags, GP_STROKE_DOTS);
+
+    /* Special Case. Stroke with single vert are rendered as dots. Do not discard them. */
+    if (!is_dot && ma.x == -1 && ma2.x == -1) {
+      is_dot = true;
+      is_squares = false;
+    }
+
+    /* Endpoints, we discard the vertices. */
+    if (ma1.x == -1 || (!is_dot && ma2.x == -1)) {
+      /* We set the vertex at the camera origin to generate 0 fragments. */
+      out_ndc = vec4(0.0, 0.0, -3e36, 0.0);
+      return out_ndc;
+    }
+
+    /* Avoid using a vertex attribute for quad positioning. */
+    float x = float(gl_VertexID & 1) * 2.0 - 1.0; /* [-1..1] */
+    float y = float(gl_VertexID & 2) - 1.0;       /* [-1..1] */
+
+    bool use_curr = is_dot || (x == -1.0);
+
+    vec3 wpos_adj = transform_point(ModelMatrix, (use_curr) ? pos.xyz : pos3.xyz);
+    vec3 wpos1 = transform_point(ModelMatrix, pos1.xyz);
+    vec3 wpos2 = transform_point(ModelMatrix, pos2.xyz);
+
+    vec3 T;
+    if (is_dot) {
+      /* Shade as facing billboards. */
+      T = ViewMatrixInverse[0].xyz;
+    }
+    else if (use_curr && ma.x != -1) {
+      T = wpos1 - wpos_adj;
+    }
+    else {
+      T = wpos2 - wpos1;
+    }
+    T = safe_normalize(T);
+
+    vec3 B = cross(T, ViewMatrixInverse[2].xyz);
+    out_N = normalize(cross(B, T));
+
+    vec4 ndc_adj = point_world_to_ndc(wpos_adj);
+    vec4 ndc1 = point_world_to_ndc(wpos1);
+    vec4 ndc2 = point_world_to_ndc(wpos2);
+
+    out_ndc = (use_curr) ? ndc1 : ndc2;
+    out_P = (use_curr) ? wpos1 : wpos2;
+    out_strength = abs((use_curr) ? strength1 : strength2);
+
+    vec2 ss_adj = gpencil_project_to_screenspace(ndc_adj, viewport_size);
+    vec2 ss1 = gpencil_project_to_screenspace(ndc1, viewport_size);
+    vec2 ss2 = gpencil_project_to_screenspace(ndc2, viewport_size);
+    /* Screenspace Lines tangents. */
+    float line_len;
+    vec2 line = safe_normalize_len(ss2 - ss1, line_len);
+    vec2 line_adj = safe_normalize((use_curr) ? (ss1 - ss_adj) : (ss_adj - ss2));
+
+    float thickness = abs((use_curr) ? thickness1 : thickness2);
+    thickness = gpencil_stroke_thickness_modulate(thickness, out_ndc, viewport_size);
+    float clamped_thickness = gpencil_clamp_small_stroke_thickness(thickness, out_ndc);
+
+    out_uv = vec2(x, y) * 0.5 + 0.5;
+    out_hardness = gpencil_decode_hardness(use_curr ? hardness1 : hardness2);
+
+    if (is_dot) {
+      uint alignement_mode = material_flags & GP_STROKE_ALIGNMENT;
+
+      /* For one point strokes use object alignment. */
+      if (alignement_mode == GP_STROKE_ALIGNMENT_STROKE && ma.x == -1 && ma2.x == -1) {
+        alignement_mode = GP_STROKE_ALIGNMENT_OBJECT;
+      }
+
+      vec2 x_axis;
+      if (alignement_mode == GP_STROKE_ALIGNMENT_STROKE) {
+        x_axis = (ma2.x == -1) ? line_adj : line;
+      }
+      else if (alignement_mode == GP_STROKE_ALIGNMENT_FIXED) {
+        /* Default for no-material drawing. */
+        x_axis = vec2(1.0, 0.0);
+      }
+      else { /* GP_STROKE_ALIGNMENT_OBJECT */
+        vec4 ndc_x = point_world_to_ndc(wpos1 + ModelMatrix[0].xyz);
+        vec2 ss_x = gpencil_project_to_screenspace(ndc_x, viewport_size);
+        x_axis = safe_normalize(ss_x - ss1);
+      }
+
+      /* Rotation: Encoded as Cos + Sin sign. */
+      float uv_rot = gpencil_decode_uvrot(uvrot1);
+      float rot_sin = sqrt(max(0.0, 1.0 - uv_rot * uv_rot)) * sign(uv_rot);
+      float rot_cos = abs(uv_rot);
+      /* TODO(@fclem): Optimize these 2 matrix mul into one by only having one rotation angle and
+       * using a cosine approximation. */
+      x_axis = mat2(rot_cos, -rot_sin, rot_sin, rot_cos) * x_axis;
+      x_axis = mat2(alignment_rot.x, -alignment_rot.y, alignment_rot.y, alignment_rot.x) * x_axis;
+      /* Rotate 90° Counter-Clockwise. */
+      vec2 y_axis = vec2(-x_axis.y, x_axis.x);
+
+      out_aspect = gpencil_decode_aspect(aspect1);
+
+      x *= out_aspect.x;
+      y *= out_aspect.y;
+
+      /* Invert for vertex shader. */
+      out_aspect = 1.0 / out_aspect;
+
+      out_ndc.xy += (x * x_axis + y * y_axis) * viewport_size.zw * clamped_thickness;
+
+      out_sspos.xy = ss1;
+      out_sspos.zw = ss1 + x_axis * 0.5;
+      out_thickness.x = (is_squares) ? 1e18 : (clamped_thickness / out_ndc.w);
+      out_thickness.y = (is_squares) ? 1e18 : (thickness / out_ndc.w);
+    }
+    else {
+      bool is_stroke_start = (ma.x == -1 && x == -1);
+      bool is_stroke_end = (ma3.x == -1 && x == 1);
+
+      /* Mitter tangent vector. */
+      vec2 miter_tan = safe_normalize(line_adj + line);
+      float miter_dot = dot(miter_tan, line_adj);
+      /* Break corners after a certain angle to avoid really thick corners. */
+      const float miter_limit = 0.5; /* cos(60°) */
+      bool miter_break = (miter_dot < miter_limit);
+      miter_tan = (miter_break || is_stroke_start || is_stroke_end) ? line :
+                                                                      (miter_tan / miter_dot);
+      /* Rotate 90° Counter-Clockwise. */
+      vec2 miter = vec2(-miter_tan.y, miter_tan.x);
+
+      out_sspos.xy = ss1;
+      out_sspos.zw = ss2;
+      out_thickness.x = clamped_thickness / out_ndc.w;
+      out_thickness.y = thickness / out_ndc.w;
+      out_aspect = vec2(1.0);
+
+      vec2 screen_ofs = miter * y;
+
+      /* Reminder: we packed the cap flag into the sign of strength and thickness sign. */
+      if ((is_stroke_start && strength1 > 0.0) || (is_stroke_end && thickness1 > 0.0) ||
+          (miter_break && !is_stroke_start && !is_stroke_end)) {
+        screen_ofs += line * x;
+      }
+
+      out_ndc.xy += screen_ofs * viewport_size.zw * clamped_thickness;
+
+      out_uv.x = (use_curr) ? uv1.z : uv2.z;
+    }
+
+    out_color = (use_curr) ? col1 : col2;
+  }
+  else {
+    /* Fill vertex. */
+    out_P = transform_point(ModelMatrix, pos1.xyz);
+    out_ndc = point_world_to_ndc(out_P);
+    out_uv = uv1.xy;
+    out_thickness.x = 1e18;
+    out_thickness.y = 1e20;
+    out_hardness = 1.0;
+    out_aspect = vec2(1.0);
+    out_sspos = vec4(0.0);
+
+    /* Flat normal following camera and object bounds. */
+    vec3 V = cameraVec(ModelMatrix[3].xyz);
+    vec3 N = normal_world_to_object(V);
+    N *= OrcoTexCoFactors[1].xyz;
+    N = normal_object_to_world(N);
+    out_N = safe_normalize(N);
+
+    /* Decode fill opacity. */
+    out_color = vec4(fcol1.rgb, floor(fcol1.a / 10.0));
+    out_color.a /= 10000.0;
+
+    /* We still offset the fills a little to avoid overlaps */
+    out_ndc.z += 0.000002;
+  }
+
+#  undef thickness1
+#  undef thickness2
+#  undef strength1
+#  undef strength2
+#  undef hardness1
+#  undef hardness2
+#  undef uvrot1
+#  undef aspect1
+
+  return out_ndc;
+}
+
+vec4 gpencil_vertex(ivec4 ma,
+                    ivec4 ma1,
+                    ivec4 ma2,
+                    ivec4 ma3,
+                    vec4 pos,
+                    vec4 pos1,
+                    vec4 pos2,
+                    vec4 pos3,
+                    vec4 uv1,
+                    vec4 uv2,
+                    vec4 col1,
+                    vec4 col2,
+                    vec4 fcol1,
+                    vec4 viewport_size,
+                    out vec3 out_P,
+                    out vec3 out_N,
+                    out vec4 out_color,
+                    out float out_strength,
+                    out vec2 out_uv,
+                    out vec4 out_sspos,
+                    out vec2 out_aspect,
+                    out vec2 out_thickness,
+                    out float out_hardness)
+{
+  return gpencil_vertex(ma,
+                        ma1,
+                        ma2,
+                        ma3,
+                        pos,
+                        pos1,
+                        pos2,
+                        pos3,
+                        uv1,
+                        uv2,
+                        col1,
+                        col2,
+                        fcol1,
+                        viewport_size,
+                        0u,
+                        vec2(1.0, 0.0),
+                        out_P,
+                        out_N,
+                        out_color,
+                        out_strength,
+                        out_uv,
+                        out_sspos,
+                        out_aspect,
+                        out_thickness,
+                        out_hardness);
+}
+
+#endif
+
+#pragma BLENDER_REQUIRE(common_gpencil_lib.glsl)
+
+vec3 ray_plane_intersection(vec3 ray_ori, vec3 ray_dir, vec4 plane)
+{
+  float d = dot(plane.xyz, ray_dir);
+  vec3 plane_co = plane.xyz * (-plane.w / dot(plane.xyz, plane.xyz));
+  vec3 h = ray_ori - plane_co;
+  float lambda = -dot(plane.xyz, h) / ((abs(d) < 1e-8) ? 1e-8 : d);
+  return ray_ori + ray_dir * lambda;
+}
+
+void main()
+{
+  if (gpencil_stroke_round_cap_mask(gp_interp.sspos.xy,
+                                    gp_interp.sspos.zw,
+                                    gp_interp.aspect,
+                                    gp_interp.thickness.x,
+                                    gp_interp.hardness) < 0.001) {
+    discard;
+  }
+
+  if (!gpStrokeOrder3d) {
+    /* Stroke order 2D. Project to gpDepthPlane. */
+    bool is_persp = drw_view.winmat[3][3] == 0.0;
+    vec2 uvs = vec2(gl_FragCoord.xy) * drw_view.viewport_size_inverse;
+    vec3 pos_ndc = vec3(uvs, gl_FragCoord.z) * 2.0 - 1.0;
+    vec4 pos_world = drw_view.persinv * vec4(pos_ndc, 1.0);
+    vec3 pos = pos_world.xyz / pos_world.w;
+
+    vec3 ray_ori = pos;
+    vec3 ray_dir = (is_persp) ? (drw_view.viewinv[3].xyz - pos) : drw_view.viewinv[2].xyz;
+    vec3 isect = ray_plane_intersection(ray_ori, ray_dir, gpDepthPlane);
+    vec4 ndc = point_world_to_ndc(isect);
+    gl_FragDepth = (ndc.z / ndc.w) * 0.5 + 0.5;
+  }
+  else {
+    gl_FragDepth = gl_FragCoord.z;
+  }
+
+  out_object_id = interp.ob_id;
+}
+
