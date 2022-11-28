@@ -378,8 +378,8 @@ abort_handler(int signo)
 void print_usage(const char *prog_name)
 {
     fprintf(stderr,
-            "Usage: %s [-d <device>] [-j <max_threads>] [-o <driver>] [-p <pci"
-            " id or platform name> [-b] <directories and *.shader_test files>\n",
+            "Usage: %s [-d <device>] [-j <max_threads>] [-o <driver>] "
+            "[-b] <directories and *.shader_test files>\n",
             prog_name);
 }
 
@@ -472,7 +472,6 @@ main(int argc, char **argv)
             generate_prog_bin = 1;
             break;
         default:
-            fprintf(stderr, "Unknown option: %x\n", opt);
             print_usage(argv[0]);
             return -1;
         }
