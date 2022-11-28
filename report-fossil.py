@@ -124,6 +124,15 @@ statistics = [
     Statistic(internal_name='spills', csv_names=['TMU Spills'], display_name='Spills'),
     Statistic(internal_name='fills', csv_names=['TMU Fills'], display_name='Fills'),
     Statistic(internal_name='read_stalls', csv_names=['Read Stalls'], display_name='Read Stalls'),
+
+    # Anv statistics
+    Statistic(internal_name='subgroup_size', csv_names=['Subgroup size'], display_name='Subgroup size'),
+    Statistic(internal_name='send_count', csv_names=['SEND Count'], display_name='Send messages'),
+    Statistic(internal_name='loop_count', csv_names=['Loop Count'], display_name='Loop count'),
+    Statistic(internal_name='cycle_count', csv_names=['Cycle Count'], display_name='Cycle count'),
+    Statistic(internal_name='spill_count', csv_names=['Spill Count'], display_name='Spill count'),
+    Statistic(internal_name='fill_count', csv_names=['Fill Count'], display_name='Fill count'),
+    Statistic(internal_name='scratch_size', csv_names=['Scratch Memory Size'], display_name='Scratch Memory Size'),
 ]
 
 for n in range(8):
@@ -162,6 +171,24 @@ executables = {
     'FS (Render)' : 'fs',
     'FS (Binning)' : 'binning_fs',
     'CS (Render)' : 'cs',
+
+    # Anv executable names
+    'vertex' : 'vs',
+    'geometry' : 'gs',
+    'tessellation control': 'tcs',
+    'tessellation evaluation': 'tes',
+    'mesh': 'mesh',
+    'task': 'task',
+    'kernel': 'ks',
+    'SIMD8 fragment': 'fs',
+    'SIMD16 fragment': 'fs',
+    'SIMD32 fragment': 'fs',
+    'compute': 'cs',
+    'raygen' : 'rgen',
+    'any hit' : 'ahit',
+    'miss' : 'miss',
+    'closest hit' : 'chit',
+    'intersection' : 'intersection',
 }
 
 
@@ -586,10 +613,6 @@ def main():
         sys.exit(1)
 
     driver = next(iter(drivers))
-
-    if driver == 'anv':
-        importlib.import_module('anv-report-fossil').main()
-        return
 
     parser = argparse.ArgumentParser()
     parser.add_argument('csv', nargs='+', type=pathlib.Path, help='Path to CSV files')
