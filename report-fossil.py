@@ -587,33 +587,6 @@ def get_stat_list(names: typing.Optional[typing.List[str]], all_stats: typing.Li
 def main():
     drivers: typing.Set[str] = set()
 
-    for arg in sys.argv:
-        if not arg.endswith('.csv'):
-            continue
-        with open(arg, 'rt') as f:
-            reader = csv.reader(f)
-            row = next(reader)
-            if 'VGPRs' in row:
-                drivers.add('radv')
-            elif 'SEND Count' in row:
-                drivers.add('anv')
-            elif 'STP Count' in row:
-                drivers.add('turnip')
-            elif 'TMU Fills' in row:
-                drivers.add('v3dv')
-            else:
-                print('Cannot guess driver for %s' % arg)
-                sys.exit(1)
-
-    if len(drivers) == 0:
-        print('No CSV files specified. Can\'t guess driver')
-        sys.exit(1)
-    if len(drivers) > 1:
-        print('Results created from different drivers?')
-        sys.exit(1)
-
-    driver = next(iter(drivers))
-
     parser = argparse.ArgumentParser()
     parser.add_argument('csv', nargs='+', type=pathlib.Path, help='Path to CSV files')
     stat_list_arg = {'nargs':'*', 'default':None, 'type':str, 'metavar':'STAT',
@@ -629,6 +602,32 @@ def main():
     parser.add_argument('--best', **stat_list_arg, help='Show shaders which are best')
     parser.add_argument('--hide-table', action='store_const', const=True, help='Hide the table')
     args = parser.parse_args()
+
+    for filename in args.csv:
+        with open(filename, 'rt') as f:
+            reader = csv.reader(f)
+            row = next(reader)
+            if 'VGPRs' in row:
+                drivers.add('radv')
+            elif 'SEND Count' in row:
+                drivers.add('anv')
+            elif 'STP Count' in row:
+                drivers.add('turnip')
+            elif 'TMU Fills' in row:
+                drivers.add('v3dv')
+            else:
+                print('Cannot guess driver for %s' % filename)
+                sys.exit(1)
+
+    if len(drivers) == 0:
+        print('No CSV files specified. Can\'t guess driver')
+        sys.exit(1)
+    if len(drivers) > 1:
+        print('Results created from different drivers?')
+        sys.exit(1)
+
+    driver = next(iter(drivers))
+
 
     inc_statistics = None
     if args.stats:
