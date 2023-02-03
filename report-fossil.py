@@ -134,6 +134,7 @@ statistics = [
     Statistic(internal_name='spill_count', csv_names=['Spill Count'], display_name='Spill count'),
     Statistic(internal_name='fill_count', csv_names=['Fill Count'], display_name='Fill count'),
     Statistic(internal_name='scratch_size', csv_names=['Scratch Memory Size'], display_name='Scratch Memory Size'),
+    Statistic(internal_name='max_live_registers', csv_names=['Max live registers'], display_name='Max live registers'),
 ]
 
 for n in range(8):
