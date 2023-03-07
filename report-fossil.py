@@ -126,7 +126,7 @@ statistics = [
     Statistic(internal_name='read_stalls', csv_names=['Read Stalls'], display_name='Read Stalls'),
 
     # Anv statistics
-    Statistic(internal_name='subgroup_size', csv_names=['Subgroup size'], display_name='Subgroup size'),
+    Statistic(internal_name='subgroup_size', csv_names=['Subgroup size'], display_name='Subgroup size', more_is_better=True),
     Statistic(internal_name='send_count', csv_names=['SEND Count'], display_name='Send messages'),
     Statistic(internal_name='loop_count', csv_names=['Loop Count'], display_name='Loop count'),
     Statistic(internal_name='cycle_count', csv_names=['Cycle Count'], display_name='Cycle count'),
