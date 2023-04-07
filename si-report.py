@@ -574,7 +574,6 @@ def print_yellow(str):
 def print_tables(before_all_results, after_all_results):
     re_app = re.compile(r"^.*/([^/]+)/[^/]+$")
 
-    num_listed = 40
     apps = defaultdict(grouped_stats)
     shaders = defaultdict(grouped_stats)
     total = grouped_stats()
@@ -630,7 +629,7 @@ def print_tables(before_all_results, after_all_results):
             print_yellow("  VGPRs Spills Private Scratch")
         stats.print_one_shader_vgpr_spill(name)
         num += 1
-        if num == num_listed:
+        if num == 24:
             break
     if num > 0:
         print
@@ -650,7 +649,7 @@ def print_tables(before_all_results, after_all_results):
             print_yellow("  SGPRs Spills")
         stats.print_one_shader_sgpr_spill(name)
         num += 1
-        if num == num_listed:
+        if num == 24:
             break
     if num > 0:
         print
@@ -686,7 +685,7 @@ def print_tables(before_all_results, after_all_results):
                 print_yellow(" Before After     Delta Percentage")
             stats.print_regression(name, field)
             num += 1
-            if num == num_listed:
+            if num == 24:
                 break
         if num > 0:
             print
@@ -716,7 +715,7 @@ def print_tables(before_all_results, after_all_results):
                 print_yellow(" Before After     Delta Percentage")
             stats.print_regression(name, field)
             num += 1
-            if num == num_listed:
+            if num == 24:
                 break
         if num > 0:
             print
