@@ -114,7 +114,7 @@ class si_stats:
     def to_string(self, suffixes = True):
         strings = []
         for name, printname, suffix in si_stats.metrics:
-            string = "{}: {}".format(printname, get_str(self.__dict__[name]))
+            string = "  {}: {}".format(printname, get_str(self.__dict__[name]))
 
             if suffixes and len(suffix) > 0:
                 string += ' ' + suffix
@@ -393,13 +393,9 @@ def compare_results(before_all_results, after_all_results):
         if have_error:
             errors_names.append(name)
 
-    print '{} shaders in {} tests'.format(num_shaders, num_tests)
-    if num_shaders == 0:
-        return
-
-    print "Totals:"
+    print_yellow("TOTALS FROM ALL SHADERS ({}):".format(num_shaders))
     print_before_after_stats(total_before, total_after)
-    print "Totals from affected shaders:"
+    print_yellow("TOTALS FROM AFFECTED SHADERS ({}/{})".format(num_affected, num_shaders))
     print_before_after_stats(total_affected_before, total_affected_after)
 
     def report_ignored(names, what):
