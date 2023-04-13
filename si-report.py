@@ -482,6 +482,9 @@ class grouped_stats:
                 name))
 
     def print_percentages_end(self, name, align, legend):
+        if not is_different(self.before, self.after):
+            return
+
         print("| {:{app_width}} |{:{shader_width}}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|".format(
             name,
             self.num_shaders,
@@ -678,8 +681,8 @@ def print_tables(before_all_results, after_all_results):
             print
 
     # percentages
-    longest_app_name = max(longest_app_name, len("PERCENTAGE DELTAS"))
-    title = "| {:^{width}} |".format("PERCENTAGE DELTAS", width=longest_app_name)
+    longest_app_name = max(longest_app_name, len("AFFECTED APPS"))
+    title = "| {:^{width}} |".format("AFFECTED APPS", width=longest_app_name)
     legend = ["{:>9} ".format(s) for s in ["Shaders", "SGPRs", "VGPRs", "SpillSGPR", "SpillVGPR", "PrivVGPR", "Scratch", "CodeSize", "MaxWaves", "Outputs", "PatchOuts"]]
     header = title + "|".join(legend) + "|"
     print_yellow(header)
@@ -687,7 +690,7 @@ def print_tables(before_all_results, after_all_results):
     for name, stats in sorted(apps.items()):
         stats.print_percentages_end(name, longest_app_name, legend)
     print("|".join(["-" * len(a) for a in (header).split("|")]))
-    total_affected.print_percentages_end("All affected", longest_app_name, legend)
+    total_affected.print_percentages_end("All affected shaders", longest_app_name, legend)
     print("|".join(["-" * len(a) for a in (header).split("|")]))
     total.print_percentages_end("Total", longest_app_name, legend)
     print
