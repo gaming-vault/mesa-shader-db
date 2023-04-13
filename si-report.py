@@ -511,21 +511,6 @@ class grouped_stats:
                 self.after.spilled_sgprs,
                 name)
 
-    def print_percentages(self, name):
-        print " {:6}{:6}{}{}{}{}{}{}{}{}{}{}".format(
-            name,
-            self.num_shaders,
-            format_percent_change(self.before.sgprs, self.after.sgprs),
-            format_percent_change(self.before.vgprs, self.after.vgprs),
-            format_percent_change(self.before.spilled_sgprs, self.after.spilled_sgprs),
-            format_percent_change(self.before.spilled_vgprs, self.after.spilled_vgprs),
-            format_percent_change(self.before.privmem_vgprs, self.after.privmem_vgprs),
-            format_percent_change(self.before.scratch_size, self.after.scratch_size),
-            format_percent_change(self.before.code_size, self.after.code_size),
-            format_percent_change(self.before.maxwaves, self.after.maxwaves, more_is_better = True),
-            format_percent_change(self.before.outputs, self.after.outputs),
-            format_percent_change(self.before.patchoutputs, self.after.patchoutputs))
-
     def print_percentages_end(self, name, align, legend):
         print "| {:{app_width}} |{:{shader_width}}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|".format(
             name,
