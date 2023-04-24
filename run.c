@@ -499,7 +499,7 @@ main(int argc, char **argv)
     addenv("R600_DEBUG", "precompile");
     addenv("FD_MESA_DEBUG", "shaderdb");
     addenv("VC4_DEBUG", "shaderdb");
-    addenv("V3D_DEBUG", "shaderdb,precompile");
+    addenv("V3D_DEBUG", "precompile");
     addenv("ETNA_MESA_DEBUG", "shaderdb");
     addenv("PAN_MESA_DEBUG", "precompile");
     addenv("LIMA_DEBUG", "precompile");
