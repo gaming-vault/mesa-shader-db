@@ -154,4 +154,6 @@ mesa-drivers:
 
   script:
     - find install -not -type d | sort
-    - sh mesa/.gitlab-ci/run-shader-db.sh
+    - set +u # setup-test-env.sh references undefined variables
+    - . mesa/.gitlab-ci/setup-test-env.sh
+    - . mesa/.gitlab-ci/run-shader-db.sh
