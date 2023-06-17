@@ -161,16 +161,10 @@ executables = {
     'kernel': 'ks',
 
     # RADV executable names
-    'Vertex Shader' : 'vs',
-    'Vertex + Tessellation Control Shaders' : 'vs_tcs',
-    'Tessellation Control Shader' : 'tcs',
-    'Tessellation Evaluation Shader' : 'tes',
-    'Tessellation Evaluation + Geometry Shaders' : 'tes_gs',
-    'Vertex + Geometry Shader' : 'vs_gs',
-    'Geometry Shader' : 'gs',
-    'Fragment Shader' : 'fs',
-    'Compute Shader' : 'cs',
-    'GS Copy Shader' : 'gs_copy',
+    'vertex + tessellation control' : 'vs_tcs',
+    'tessellation evaluation + geometry' : 'tes_gs',
+    'vertex + geometry' : 'vs_gs',
+    'geometry copy' : 'gs_copy',
 
     # Turnip executable names
     'VS': 'vs',
