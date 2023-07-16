@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 # vim: set expandtab tabstop=4 softtabstop=4 shiftwidth=4: */
 #
 # Copyright 2015 Advanced Micro Devices, Inc.
