@@ -592,13 +592,13 @@ def print_tables(before_all_results, after_all_results):
         if num == 24:
             break
     if num > 0:
-        print
+        print("")
 
     # VGPR spilling apps
     print_yellow("VGPR SPILLING APPS\nShaders SpillVGPR  PrivVGPR ScratchSize")
     for name, stats in sorted(apps.items()):
         stats.print_vgpr_spilling_app(name)
-    print
+    print("")
 
     # worst SGPR spills
     num = 0
@@ -612,13 +612,13 @@ def print_tables(before_all_results, after_all_results):
         if num == 24:
             break
     if num > 0:
-        print
+        print("")
 
     # SGPR spilling apps
     print_yellow(" SGPR SPILLING APPS\nShaders SpillSGPR AvgPerSh")
     for name, stats in sorted(apps.items()):
         stats.print_sgpr_spilling_app(name)
-    print
+    print("")
 
     # worst regressions
     metrics = si_stats().metrics
@@ -648,7 +648,7 @@ def print_tables(before_all_results, after_all_results):
             if num == 24:
                 break
         if num > 0:
-            print
+            print("")
 
     # biggest improvements
     metrics = si_stats().metrics
@@ -678,7 +678,7 @@ def print_tables(before_all_results, after_all_results):
             if num == 24:
                 break
         if num > 0:
-            print
+            print("")
 
     # percentages
     longest_app_name = max(longest_app_name, len("Affected shaders"))
@@ -693,7 +693,7 @@ def print_tables(before_all_results, after_all_results):
     total_affected.print_percentages_end("Affected shaders", longest_app_name, legend)
     print("|".join(["-" * len(a) for a in (header).split("|")]))
     total.print_percentages_end("Total", longest_app_name, legend)
-    print
+    print("")
 
 
 def main():
