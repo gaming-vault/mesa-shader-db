@@ -681,7 +681,7 @@ def print_tables(before_all_results, after_all_results):
             print
 
     # percentages
-    longest_app_name = max(longest_app_name, len("AFFECTED APPS"))
+    longest_app_name = max(longest_app_name, len("Affected shaders"))
     title = "| {:^{width}} |".format("AFFECTED APPS", width=longest_app_name)
     legend = ["{:^9}".format(s) for s in ["Shaders", "SGPRs", "VGPRs", "SpillSGPR", "SpillVGPR", "PrivVGPR", "Scratch", "CodeSize", "MaxWaves", "Outputs", "PatchOuts"]]
     header = title + "|".join(legend) + "|"
@@ -690,7 +690,7 @@ def print_tables(before_all_results, after_all_results):
     for name, stats in sorted(apps.items()):
         stats.print_percentages_end(name, longest_app_name, legend)
     print("|".join(["-" * len(a) for a in (header).split("|")]))
-    total_affected.print_percentages_end("All affected shaders", longest_app_name, legend)
+    total_affected.print_percentages_end("Affected shaders", longest_app_name, legend)
     print("|".join(["-" * len(a) for a in (header).split("|")]))
     total.print_percentages_end("Total", longest_app_name, legend)
     print
