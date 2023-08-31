@@ -1,0 +1,29 @@
+[require]
+GLSL >= 1.50
+
+[vertex shader]
+#version 150
+in vec2 position;
+in vec3 color;
+in vec2 uv;
+out vec4 fragColor;
+out vec2 fragUV;
+uniform mat4 ModelViewProjectionMatrix;
+void main() {
+  fragColor = vec4(color, 1);
+  fragUV = uv;
+  gl_Position = ModelViewProjectionMatrix *                   vec4(position.x, position.y, 0, 1);
+}
+
+[fragment shader]
+#version 150
+in vec4 fragColor;
+in vec2 fragUV;
+out vec4 color;
+uniform sampler2D fontTexture;
+void main() {
+  vec4 c = texture(fontTexture, fragUV);
+  if (c.a == 0.0) discard;
+  color = c*fragColor;
+}
+
