@@ -1,0 +1,151 @@
+[require]
+GLSL >= 1.50
+
+[vertex shader]
+#version 150
+// cs_blur
+// features: ["ALPHA_TARGET"]
+
+uniform mat4 uTransform;
+in vec2 aPosition;
+uniform sampler2D sColor0;
+uniform sampler2D sRenderTasks;
+out vec2 vUv;
+flat out vec4 vUvRect;
+flat out vec2 vOffsetScale;
+flat out ivec2 vSupport;
+flat out vec2 vGaussCoefficients;
+in int aBlurRenderTaskAddress;
+in int aBlurSourceTaskAddress;
+in int aBlurDirection;
+void main ()
+{
+  ivec2 tmpvar_1;
+  tmpvar_1.x = int((2u * (
+    uint(aBlurRenderTaskAddress)
+   % 512u)));
+  tmpvar_1.y = int((uint(aBlurRenderTaskAddress) / 512u));
+  vec4 tmpvar_2;
+  tmpvar_2 = texelFetchOffset (sRenderTasks, tmpvar_1, 0, ivec2(0, 0));
+  vec4 tmpvar_3;
+  tmpvar_3 = texelFetchOffset (sRenderTasks, tmpvar_1, 0, ivec2(1, 0));
+  ivec2 tmpvar_4;
+  tmpvar_4.x = int((2u * (
+    uint(aBlurSourceTaskAddress)
+   % 512u)));
+  tmpvar_4.y = int((uint(aBlurSourceTaskAddress) / 512u));
+  vec4 tmpvar_5;
+  tmpvar_5 = texelFetchOffset (sRenderTasks, tmpvar_4, 0, ivec2(0, 0));
+  vec2 tmpvar_6;
+  tmpvar_6 = vec2(textureSize (sColor0, 0));
+  vSupport.x = (int(ceil(
+    (1.5 * tmpvar_3.x)
+  )) * 2);
+  if ((0 < vSupport.x)) {
+    int i_7;
+    float gauss_coefficient_total_8;
+    vec3 gauss_coefficient_9;
+    float tmpvar_10;
+    tmpvar_10 = exp((-0.5 / (tmpvar_3.x * tmpvar_3.x)));
+    vec2 tmpvar_11;
+    tmpvar_11.x = (1.0/((2.506628 * tmpvar_3.x)));
+    tmpvar_11.y = tmpvar_10;
+    vGaussCoefficients = tmpvar_11;
+    vec3 tmpvar_12;
+    tmpvar_12.xy = tmpvar_11;
+    tmpvar_12.z = (tmpvar_10 * tmpvar_10);
+    gauss_coefficient_9 = tmpvar_12;
+    gauss_coefficient_total_8 = tmpvar_12.x;
+    i_7 = 1;
+    for (; vSupport.x >= i_7; i_7 += 2) {
+      gauss_coefficient_9.xy = (gauss_coefficient_9.xy * gauss_coefficient_9.yz);
+      float tmpvar_13;
+      tmpvar_13 = gauss_coefficient_9.x;
+      gauss_coefficient_9.xy = (gauss_coefficient_9.xy * gauss_coefficient_9.yz);
+      gauss_coefficient_total_8 = (gauss_coefficient_total_8 + (2.0 * (tmpvar_13 + gauss_coefficient_9.x)));
+    };
+    vGaussCoefficients.x = (tmpvar_11.x / gauss_coefficient_total_8);
+  } else {
+    vGaussCoefficients = vec2(1.0, 1.0);
+  };
+  bool tmpvar_14;
+  bool tmpvar_15;
+  tmpvar_15 = bool(0);
+  tmpvar_14 = (0 == aBlurDirection);
+  if (tmpvar_14) {
+    vec2 tmpvar_16;
+    tmpvar_16.y = 0.0;
+    tmpvar_16.x = (1.0/(tmpvar_6.x));
+    vOffsetScale = tmpvar_16;
+    tmpvar_15 = bool(1);
+  };
+  tmpvar_14 = (tmpvar_14 || (1 == aBlurDirection));
+  tmpvar_14 = (tmpvar_14 && !(tmpvar_15));
+  if (tmpvar_14) {
+    vec2 tmpvar_17;
+    tmpvar_17.x = 0.0;
+    tmpvar_17.y = (1.0/(tmpvar_6.y));
+    vOffsetScale = tmpvar_17;
+    tmpvar_15 = bool(1);
+  };
+  tmpvar_14 = !(tmpvar_15);
+  if (tmpvar_14) {
+    vOffsetScale = vec2(0.0, 0.0);
+  };
+  vec4 tmpvar_18;
+  tmpvar_18.xy = (tmpvar_5.xy + vec2(0.5, 0.5));
+  tmpvar_18.zw = ((tmpvar_5.xy + tmpvar_3.yz) - vec2(0.5, 0.5));
+  vUvRect = (tmpvar_18 / tmpvar_6.xyxy);
+  vUv = mix ((tmpvar_5.xy / tmpvar_6), (tmpvar_5.zw / tmpvar_6), aPosition);
+  vec4 tmpvar_19;
+  tmpvar_19.zw = vec2(0.0, 1.0);
+  tmpvar_19.xy = mix (tmpvar_2.xy, tmpvar_2.zw, aPosition);
+  gl_Position = (uTransform * tmpvar_19);
+}
+
+
+[fragment shader]
+#version 150
+// cs_blur
+// features: ["ALPHA_TARGET"]
+
+precision highp float;
+out vec4 oFragColor;
+uniform sampler2D sColor0;
+in vec2 vUv;
+flat in vec4 vUvRect;
+flat in vec2 vOffsetScale;
+flat in ivec2 vSupport;
+flat in vec2 vGaussCoefficients;
+void main ()
+{
+  int i_1;
+  float avg_color_2;
+  vec3 gauss_coefficient_3;
+  vec3 tmpvar_4;
+  tmpvar_4.xy = vGaussCoefficients;
+  tmpvar_4.z = (vGaussCoefficients.y * vGaussCoefficients.y);
+  gauss_coefficient_3 = tmpvar_4;
+  avg_color_2 = (texture (sColor0, vUv).x * vGaussCoefficients.x);
+  int tmpvar_5;
+  tmpvar_5 = min (vSupport.x, 300);
+  i_1 = 1;
+  for (; tmpvar_5 >= i_1; i_1 += 2) {
+    float gauss_coefficient_subtotal_6;
+    gauss_coefficient_3.xy = (gauss_coefficient_3.xy * gauss_coefficient_3.yz);
+    float tmpvar_7;
+    tmpvar_7 = gauss_coefficient_3.x;
+    gauss_coefficient_3.xy = (gauss_coefficient_3.xy * gauss_coefficient_3.yz);
+    gauss_coefficient_subtotal_6 = (tmpvar_7 + gauss_coefficient_3.x);
+    vec2 tmpvar_8;
+    tmpvar_8 = (vOffsetScale * (float(i_1) + (gauss_coefficient_3.x / gauss_coefficient_subtotal_6)));
+    avg_color_2 = (avg_color_2 + ((texture (sColor0, 
+      max ((vUv - tmpvar_8), vUvRect.xy)
+    ).x + texture (sColor0, 
+      min ((vUv + tmpvar_8), vUvRect.zw)
+    ).x) * gauss_coefficient_subtotal_6));
+  };
+  oFragColor = vec4(avg_color_2);
+}
+
+

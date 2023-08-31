@@ -1,0 +1,316 @@
+[require]
+GLSL >= 1.50
+
+[vertex shader]
+#version 150
+// brush_image
+// features: ["ANTIALIASING", "REPETITION", "TEXTURE_2D"]
+
+uniform mat4 uTransform;
+in vec2 aPosition;
+uniform sampler2D sColor0;
+uniform sampler2D sRenderTasks;
+uniform sampler2D sGpuCache;
+flat out vec4 vTransformBounds;
+uniform sampler2D sTransformPalette;
+uniform sampler2D sPrimitiveHeadersF;
+uniform isampler2D sPrimitiveHeadersI;
+in ivec4 aData;
+out vec2 v_local_pos;
+out vec2 v_uv;
+flat out vec4 v_uv_bounds;
+flat out vec4 v_uv_sample_bounds;
+flat out vec2 v_perspective;
+void main ()
+{
+  int instance_picture_task_address_1;
+  int instance_segment_index_2;
+  int instance_flags_3;
+  int instance_resource_address_4;
+  instance_picture_task_address_1 = (aData.y >> 16);
+  instance_segment_index_2 = (aData.z & 65535);
+  instance_flags_3 = (aData.z >> 16);
+  instance_resource_address_4 = (aData.w & 16777215);
+  float ph_z_5;
+  ivec2 tmpvar_6;
+  tmpvar_6.x = int((2u * (
+    uint(aData.x)
+   % 512u)));
+  tmpvar_6.y = int((uint(aData.x) / 512u));
+  vec4 tmpvar_7;
+  tmpvar_7 = texelFetchOffset (sPrimitiveHeadersF, tmpvar_6, 0, ivec2(0, 0));
+  vec4 tmpvar_8;
+  tmpvar_8 = texelFetchOffset (sPrimitiveHeadersF, tmpvar_6, 0, ivec2(1, 0));
+  vec2 tmpvar_9;
+  vec2 tmpvar_10;
+  tmpvar_9 = tmpvar_7.xy;
+  tmpvar_10 = tmpvar_7.zw;
+  ivec2 tmpvar_11;
+  tmpvar_11.x = int((2u * (
+    uint(aData.x)
+   % 512u)));
+  tmpvar_11.y = int((uint(aData.x) / 512u));
+  ivec4 tmpvar_12;
+  tmpvar_12 = texelFetchOffset (sPrimitiveHeadersI, tmpvar_11, 0, ivec2(0, 0));
+  ivec4 tmpvar_13;
+  tmpvar_13 = texelFetchOffset (sPrimitiveHeadersI, tmpvar_11, 0, ivec2(1, 0));
+  ph_z_5 = float(tmpvar_12.x);
+  mat4 transform_m_14;
+  bool transform_is_axis_aligned_15;
+  transform_is_axis_aligned_15 = ((tmpvar_12.z >> 23) == 0);
+  int tmpvar_16;
+  tmpvar_16 = (tmpvar_12.z & 8388607);
+  ivec2 tmpvar_17;
+  tmpvar_17.x = int((8u * (
+    uint(tmpvar_16)
+   % 128u)));
+  tmpvar_17.y = int((uint(tmpvar_16) / 128u));
+  transform_m_14[0] = texelFetchOffset (sTransformPalette, tmpvar_17, 0, ivec2(0, 0));
+  transform_m_14[1] = texelFetchOffset (sTransformPalette, tmpvar_17, 0, ivec2(1, 0));
+  transform_m_14[2] = texelFetchOffset (sTransformPalette, tmpvar_17, 0, ivec2(2, 0));
+  transform_m_14[3] = texelFetchOffset (sTransformPalette, tmpvar_17, 0, ivec2(3, 0));
+  ivec2 tmpvar_18;
+  tmpvar_18.x = int((2u * (
+    uint(instance_picture_task_address_1)
+   % 512u)));
+  tmpvar_18.y = int((uint(instance_picture_task_address_1) / 512u));
+  vec4 tmpvar_19;
+  tmpvar_19 = texelFetchOffset (sRenderTasks, tmpvar_18, 0, ivec2(0, 0));
+  vec4 tmpvar_20;
+  tmpvar_20 = texelFetchOffset (sRenderTasks, tmpvar_18, 0, ivec2(1, 0));
+  vec2 tmpvar_21;
+  vec2 tmpvar_22;
+  tmpvar_21 = tmpvar_8.xy;
+  tmpvar_22 = tmpvar_8.zw;
+  vec2 adjusted_segment_rect_p0_23;
+  vec2 adjusted_segment_rect_p1_24;
+  vec2 segment_rect_p0_25;
+  vec2 segment_rect_p1_26;
+  vec4 segment_data_27;
+  int tmpvar_28;
+  tmpvar_28 = ((instance_flags_3 >> 12) & 15);
+  int tmpvar_29;
+  tmpvar_29 = (instance_flags_3 & 4095);
+  if ((instance_segment_index_2 == 65535)) {
+    segment_rect_p0_25 = tmpvar_9;
+    segment_rect_p1_26 = tmpvar_10;
+    segment_data_27 = vec4(0.0, 0.0, 0.0, 0.0);
+  } else {
+    int tmpvar_30;
+    tmpvar_30 = ((tmpvar_12.y + 3) + (instance_segment_index_2 * 2));
+    ivec2 tmpvar_31;
+    tmpvar_31.x = int((uint(tmpvar_30) % 1024u));
+    tmpvar_31.y = int((uint(tmpvar_30) / 1024u));
+    vec4 tmpvar_32;
+    tmpvar_32 = texelFetchOffset (sGpuCache, tmpvar_31, 0, ivec2(0, 0));
+    segment_rect_p0_25 = (tmpvar_32.xy + tmpvar_7.xy);
+    segment_rect_p1_26 = (tmpvar_32.zw + tmpvar_7.xy);
+    segment_data_27 = texelFetchOffset (sGpuCache, tmpvar_31, 0, ivec2(1, 0));
+  };
+  adjusted_segment_rect_p0_23 = segment_rect_p0_25;
+  adjusted_segment_rect_p1_24 = segment_rect_p1_26;
+  if ((!(transform_is_axis_aligned_15) || ((tmpvar_29 & 1024) != 0))) {
+    vec2 tmpvar_33;
+    tmpvar_33 = min (max (segment_rect_p0_25, tmpvar_8.xy), tmpvar_8.zw);
+    vec2 tmpvar_34;
+    tmpvar_34 = min (max (segment_rect_p1_26, tmpvar_8.xy), tmpvar_8.zw);
+    bvec4 tmpvar_35;
+    tmpvar_35.x = bool((tmpvar_28 & 1));
+    tmpvar_35.y = bool((tmpvar_28 & 2));
+    tmpvar_35.z = bool((tmpvar_28 & 4));
+    tmpvar_35.w = bool((tmpvar_28 & 8));
+    vec4 tmpvar_36;
+    tmpvar_36.xy = tmpvar_33;
+    tmpvar_36.zw = tmpvar_34;
+    vTransformBounds = mix(vec4(-1e+16, -1e+16, 1e+16, 1e+16), tmpvar_36, bvec4(tmpvar_35));
+    vec4 tmpvar_37;
+    tmpvar_37 = mix(vec4(0.0, 0.0, 0.0, 0.0), vec4(2.0, 2.0, 2.0, 2.0), bvec4(tmpvar_35));
+    adjusted_segment_rect_p0_23 = (tmpvar_33 - tmpvar_37.xy);
+    adjusted_segment_rect_p1_24 = (tmpvar_34 + tmpvar_37.zw);
+    tmpvar_21 = vec2(-1e+16, -1e+16);
+    tmpvar_22 = vec2(1e+16, 1e+16);
+  };
+  vec2 tmpvar_38;
+  tmpvar_38 = min (max (mix (adjusted_segment_rect_p0_23, adjusted_segment_rect_p1_24, aPosition), tmpvar_21), tmpvar_22);
+  vec4 tmpvar_39;
+  tmpvar_39.zw = vec2(0.0, 1.0);
+  tmpvar_39.xy = tmpvar_38;
+  vec4 tmpvar_40;
+  tmpvar_40 = (transform_m_14 * tmpvar_39);
+  vec4 tmpvar_41;
+  tmpvar_41.xy = ((tmpvar_40.xy * tmpvar_20.x) + ((
+    -(tmpvar_20.yz)
+   + tmpvar_19.xy) * tmpvar_40.w));
+  tmpvar_41.z = (ph_z_5 * tmpvar_40.w);
+  tmpvar_41.w = tmpvar_40.w;
+  gl_Position = (uTransform * tmpvar_41);
+  vec2 normalized_offset_42;
+  vec2 f_43;
+  vec2 stretch_size_44;
+  vec2 local_rect_p0_45;
+  vec2 local_rect_p1_46;
+  vec2 uv1_47;
+  vec2 uv0_48;
+  ivec2 tmpvar_49;
+  tmpvar_49.x = int((uint(tmpvar_12.y) % 1024u));
+  tmpvar_49.y = int((uint(tmpvar_12.y) / 1024u));
+  vec4 tmpvar_50;
+  tmpvar_50 = texelFetchOffset (sGpuCache, tmpvar_49, 0, ivec2(2, 0));
+  vec2 tmpvar_51;
+  tmpvar_51 = vec2(textureSize (sColor0, 0));
+  ivec2 tmpvar_52;
+  tmpvar_52.x = int((uint(instance_resource_address_4) % 1024u));
+  tmpvar_52.y = int((uint(instance_resource_address_4) / 1024u));
+  vec4 tmpvar_53;
+  tmpvar_53 = texelFetchOffset (sGpuCache, tmpvar_52, 0, ivec2(0, 0));
+  uv0_48 = tmpvar_53.xy;
+  uv1_47 = tmpvar_53.zw;
+  local_rect_p0_45 = tmpvar_9;
+  local_rect_p1_46 = tmpvar_10;
+  stretch_size_44 = tmpvar_50.xy;
+  if ((tmpvar_50.x < 0.0)) {
+    stretch_size_44 = (tmpvar_7.zw - tmpvar_7.xy);
+  };
+  if (((tmpvar_29 & 2) != 0)) {
+    local_rect_p0_45 = segment_rect_p0_25;
+    local_rect_p1_46 = segment_rect_p1_26;
+    vec2 tmpvar_54;
+    tmpvar_54 = (segment_rect_p1_26 - segment_rect_p0_25);
+    stretch_size_44 = tmpvar_54;
+    if (((tmpvar_29 & 512) != 0)) {
+      vec2 tmpvar_55;
+      tmpvar_55 = (tmpvar_53.zw - tmpvar_53.xy);
+      uv0_48 = (tmpvar_53.xy + (segment_data_27.xy * tmpvar_55));
+      uv1_47 = (tmpvar_53.xy + (segment_data_27.zw * tmpvar_55));
+    };
+    if (((tmpvar_29 & 512) != 0)) {
+      vec2 vertical_uv_size_56;
+      vec2 horizontal_uv_size_57;
+      vec2 repeated_stretch_size_58;
+      repeated_stretch_size_58 = tmpvar_54;
+      vec2 tmpvar_59;
+      tmpvar_59 = (uv1_47 - uv0_48);
+      horizontal_uv_size_57 = tmpvar_59;
+      vec2 tmpvar_60;
+      tmpvar_60 = (uv1_47 - uv0_48);
+      vertical_uv_size_56 = tmpvar_60;
+      if (((tmpvar_29 & 256) != 0)) {
+        repeated_stretch_size_58 = (segment_rect_p0_25 - tmpvar_7.xy);
+        vertical_uv_size_56.x = (uv0_48.x - tmpvar_53.x);
+        if (((vertical_uv_size_56.x < 0.001) || (repeated_stretch_size_58.x < 0.001))) {
+          vertical_uv_size_56.x = (tmpvar_53.z - uv1_47.x);
+          repeated_stretch_size_58.x = (tmpvar_7.z - segment_rect_p1_26.x);
+        };
+        horizontal_uv_size_57.y = (uv0_48.y - tmpvar_53.y);
+        if (((horizontal_uv_size_57.y < 0.001) || (repeated_stretch_size_58.y < 0.001))) {
+          horizontal_uv_size_57.y = (tmpvar_53.w - uv1_47.y);
+          repeated_stretch_size_58.y = (tmpvar_7.w - segment_rect_p1_26.y);
+        };
+      };
+      if (((tmpvar_29 & 4) != 0)) {
+        stretch_size_44.x = (repeated_stretch_size_58.y * (tmpvar_59.x / horizontal_uv_size_57.y));
+      };
+      if (((tmpvar_29 & 8) != 0)) {
+        stretch_size_44.y = (repeated_stretch_size_58.x * (tmpvar_60.y / vertical_uv_size_56.x));
+      };
+    } else {
+      if (((tmpvar_29 & 4) != 0)) {
+        stretch_size_44.x = (segment_data_27.z - segment_data_27.x);
+      };
+      if (((tmpvar_29 & 8) != 0)) {
+        stretch_size_44.y = (segment_data_27.w - segment_data_27.y);
+      };
+    };
+    if (((tmpvar_29 & 16) != 0)) {
+      float tmpvar_61;
+      tmpvar_61 = (segment_rect_p1_26.x - segment_rect_p0_25.x);
+      stretch_size_44.x = (tmpvar_61 / max (1.0, roundEven(
+        (tmpvar_61 / stretch_size_44.x)
+      )));
+    };
+    if (((tmpvar_29 & 32) != 0)) {
+      float tmpvar_62;
+      tmpvar_62 = (segment_rect_p1_26.y - segment_rect_p0_25.y);
+      stretch_size_44.y = (tmpvar_62 / max (1.0, roundEven(
+        (tmpvar_62 / stretch_size_44.y)
+      )));
+    };
+  };
+  float tmpvar_63;
+  if (((tmpvar_29 & 1) != 0)) {
+    tmpvar_63 = 1.0;
+  } else {
+    tmpvar_63 = 0.0;
+  };
+  v_perspective.x = tmpvar_63;
+  vec2 tmpvar_64;
+  tmpvar_64 = min (uv0_48, uv1_47);
+  vec2 tmpvar_65;
+  tmpvar_65 = max (uv0_48, uv1_47);
+  vec4 tmpvar_66;
+  tmpvar_66.xy = (tmpvar_64 + vec2(0.5, 0.5));
+  tmpvar_66.zw = (tmpvar_65 - vec2(0.5, 0.5));
+  v_uv_sample_bounds = (tmpvar_66 / tmpvar_51.xyxy);
+  vec2 tmpvar_67;
+  tmpvar_67 = ((tmpvar_38 - local_rect_p0_45) / (local_rect_p1_46 - local_rect_p0_45));
+  f_43 = tmpvar_67;
+  if ((tmpvar_13.y == 1)) {
+    int tmpvar_68;
+    tmpvar_68 = (instance_resource_address_4 + 2);
+    ivec2 tmpvar_69;
+    tmpvar_69.x = int((uint(tmpvar_68) % 1024u));
+    tmpvar_69.y = int((uint(tmpvar_68) / 1024u));
+    vec4 tmpvar_70;
+    tmpvar_70 = mix (mix (texelFetchOffset (sGpuCache, tmpvar_69, 0, ivec2(0, 0)), texelFetchOffset (sGpuCache, tmpvar_69, 0, ivec2(1, 0)), tmpvar_67.x), mix (texelFetchOffset (sGpuCache, tmpvar_69, 0, ivec2(2, 0)), texelFetchOffset (sGpuCache, tmpvar_69, 0, ivec2(3, 0)), tmpvar_67.x), tmpvar_67.y);
+    f_43 = (tmpvar_70.xy / tmpvar_70.w);
+  };
+  vec2 tmpvar_71;
+  tmpvar_71 = ((local_rect_p1_46 - local_rect_p0_45) / stretch_size_44);
+  v_uv = (mix (uv0_48, uv1_47, f_43) - tmpvar_64);
+  v_uv = (v_uv * tmpvar_71);
+  normalized_offset_42 = vec2(0.0, 0.0);
+  if (((tmpvar_29 & 64) != 0)) {
+    normalized_offset_42.x = (1.0 - fract((
+      (tmpvar_71.x * 0.5)
+     + 0.5)));
+    v_uv.x = (v_uv.x + (normalized_offset_42.x * (tmpvar_65.x - tmpvar_64.x)));
+  };
+  if (((tmpvar_29 & 128) != 0)) {
+    normalized_offset_42.y = (1.0 - fract((
+      (tmpvar_71.y * 0.5)
+     + 0.5)));
+    v_uv.y = (v_uv.y + (normalized_offset_42.y * (tmpvar_65.y - tmpvar_64.y)));
+  };
+  v_uv = (v_uv / tmpvar_51);
+  if ((tmpvar_63 == 0.0)) {
+    v_uv = (v_uv * tmpvar_40.w);
+  };
+  vec4 tmpvar_72;
+  tmpvar_72.xy = tmpvar_64;
+  tmpvar_72.zw = tmpvar_65;
+  v_uv_bounds = (tmpvar_72 / tmpvar_51.xyxy);
+  v_uv = (v_uv / (v_uv_bounds.zw - v_uv_bounds.xy));
+  v_local_pos = tmpvar_38;
+}
+
+
+[fragment shader]
+#version 150
+// brush_image
+// features: ["ANTIALIASING", "REPETITION", "TEXTURE_2D"]
+
+precision highp float;
+out vec4 oFragColor;
+uniform sampler2D sColor0;
+in vec2 v_uv;
+flat in vec4 v_uv_bounds;
+flat in vec4 v_uv_sample_bounds;
+flat in vec2 v_perspective;
+void main ()
+{
+  oFragColor = texture (sColor0, min (max ((
+    (fract((v_uv * mix (gl_FragCoord.w, 1.0, v_perspective.x))) * (v_uv_bounds.zw - v_uv_bounds.xy))
+   + v_uv_bounds.xy), v_uv_sample_bounds.xy), v_uv_sample_bounds.zw));
+}
+
+

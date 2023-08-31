@@ -1,0 +1,85 @@
+[require]
+GLSL >= 1.50
+
+[vertex shader]
+#version 150
+// cs_conic_gradient
+// features: []
+
+uniform mat4 uTransform;
+in vec2 aPosition;
+flat out ivec2 v_gradient_address;
+flat out vec2 v_gradient_repeat;
+out vec2 v_pos;
+flat out vec2 v_center;
+flat out vec3 v_start_offset_offset_scale_angle_vec;
+in vec4 aTaskRect;
+in vec2 aCenter;
+in vec2 aScale;
+in float aStartOffset;
+in float aEndOffset;
+in float aAngle;
+in int aExtendMode;
+in int aGradientStopsAddress;
+void main ()
+{
+  float tmpvar_1;
+  tmpvar_1 = (aEndOffset - aStartOffset);
+  float tmpvar_2;
+  if ((tmpvar_1 != 0.0)) {
+    tmpvar_2 = (1.0/(tmpvar_1));
+  } else {
+    tmpvar_2 = 0.0;
+  };
+  v_start_offset_offset_scale_angle_vec.y = tmpvar_2;
+  vec4 tmpvar_3;
+  tmpvar_3.zw = vec2(0.0, 1.0);
+  tmpvar_3.xy = mix (aTaskRect.xy, aTaskRect.zw, aPosition);
+  gl_Position = (uTransform * tmpvar_3);
+  v_start_offset_offset_scale_angle_vec.z = (1.570796 - aAngle);
+  v_start_offset_offset_scale_angle_vec.x = (aStartOffset * tmpvar_2);
+  v_center = (aCenter * tmpvar_2);
+  v_pos = (((
+    (aTaskRect.zw - aTaskRect.xy)
+   * aPosition) * tmpvar_2) * aScale);
+  v_gradient_repeat.x = float((aExtendMode == 1));
+  v_gradient_address.x = aGradientStopsAddress;
+}
+
+
+[fragment shader]
+#version 150
+// cs_conic_gradient
+// features: []
+
+precision highp float;
+out vec4 oFragColor;
+uniform sampler2D sGpuBuffer;
+flat in ivec2 v_gradient_address;
+flat in vec2 v_gradient_repeat;
+in vec2 v_pos;
+flat in vec2 v_center;
+flat in vec3 v_start_offset_offset_scale_angle_vec;
+void main ()
+{
+  vec2 tmpvar_1;
+  tmpvar_1 = (v_pos - v_center);
+  float tmpvar_2;
+  tmpvar_2 = ((fract(
+    ((atan (tmpvar_1.y, tmpvar_1.x) + v_start_offset_offset_scale_angle_vec.z) / 6.283185)
+  ) * v_start_offset_offset_scale_angle_vec.y) - v_start_offset_offset_scale_angle_vec.x);
+  float tmpvar_3;
+  tmpvar_3 = min (max ((1.0 + 
+    ((tmpvar_2 - (floor(tmpvar_2) * v_gradient_repeat.x)) * 128.0)
+  ), 0.0), 129.0);
+  float tmpvar_4;
+  tmpvar_4 = floor(tmpvar_3);
+  int tmpvar_5;
+  tmpvar_5 = (v_gradient_address.x + (2 * int(tmpvar_4)));
+  ivec2 tmpvar_6;
+  tmpvar_6.x = int((uint(tmpvar_5) % 1024u));
+  tmpvar_6.y = int((uint(tmpvar_5) / 1024u));
+  oFragColor = (texelFetchOffset (sGpuBuffer, tmpvar_6, 0, ivec2(0, 0)) + (texelFetchOffset (sGpuBuffer, tmpvar_6, 0, ivec2(1, 0)) * (tmpvar_3 - tmpvar_4)));
+}
+
+

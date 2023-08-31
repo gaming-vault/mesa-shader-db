@@ -1,0 +1,179 @@
+[require]
+GLSL >= 1.50
+
+[vertex shader]
+#version 150
+// cs_line_decoration
+// features: []
+
+uniform mat4 uTransform;
+in vec2 aPosition;
+out vec2 vLocalPos;
+flat out ivec2 vStyle;
+flat out vec4 vParams;
+in vec4 aTaskRect;
+in vec2 aLocalSize;
+in int aStyle;
+in float aAxisSelect;
+in float aWavyLineThickness;
+void main ()
+{
+  vec2 tmpvar_1;
+  tmpvar_1 = mix (aLocalSize, aLocalSize.yx, aAxisSelect);
+  vStyle.x = aStyle;
+  bool tmpvar_2;
+  bool tmpvar_3;
+  tmpvar_3 = bool(0);
+  tmpvar_2 = (0 == aStyle);
+  if (tmpvar_2) {
+    tmpvar_3 = bool(1);
+  };
+  tmpvar_2 = (tmpvar_2 || (2 == aStyle));
+  tmpvar_2 = (tmpvar_2 && !(tmpvar_3));
+  if (tmpvar_2) {
+    vec4 tmpvar_4;
+    tmpvar_4.zw = vec2(0.0, 0.0);
+    tmpvar_4.x = tmpvar_1.x;
+    tmpvar_4.y = (0.5 * tmpvar_1.x);
+    vParams = tmpvar_4;
+    tmpvar_3 = bool(1);
+  };
+  tmpvar_2 = (tmpvar_2 || (1 == aStyle));
+  tmpvar_2 = (tmpvar_2 && !(tmpvar_3));
+  if (tmpvar_2) {
+    vec4 tmpvar_5;
+    tmpvar_5.w = 0.0;
+    tmpvar_5.x = (tmpvar_1.y * 2.0);
+    tmpvar_5.y = (tmpvar_1.y / 2.0);
+    tmpvar_5.z = (0.5 * tmpvar_1.y);
+    vParams = tmpvar_5;
+    tmpvar_3 = bool(1);
+  };
+  tmpvar_2 = (tmpvar_2 || (3 == aStyle));
+  tmpvar_2 = (tmpvar_2 && !(tmpvar_3));
+  if (tmpvar_2) {
+    float tmpvar_6;
+    tmpvar_6 = max (aWavyLineThickness, 1.0);
+    vec4 tmpvar_7;
+    tmpvar_7.x = (tmpvar_6 / 2.0);
+    tmpvar_7.y = (tmpvar_1.y - tmpvar_6);
+    tmpvar_7.z = max (((tmpvar_6 - 1.0) * 2.0), 1.0);
+    tmpvar_7.w = tmpvar_1.y;
+    vParams = tmpvar_7;
+    tmpvar_3 = bool(1);
+  };
+  tmpvar_2 = !(tmpvar_3);
+  if (tmpvar_2) {
+    vParams = vec4(0.0, 0.0, 0.0, 0.0);
+  };
+  vLocalPos = (mix (aPosition, aPosition.yx, aAxisSelect) * tmpvar_1);
+  vec4 tmpvar_8;
+  tmpvar_8.zw = vec2(0.0, 1.0);
+  tmpvar_8.xy = mix (aTaskRect.xy, aTaskRect.zw, aPosition);
+  gl_Position = (uTransform * tmpvar_8);
+}
+
+
+[fragment shader]
+#version 150
+// cs_line_decoration
+// features: []
+
+precision highp float;
+out vec4 oFragColor;
+in vec2 vLocalPos;
+flat in ivec2 vStyle;
+flat in vec4 vParams;
+void main ()
+{
+  float alpha_1;
+  vec2 pos_2;
+  pos_2 = vLocalPos;
+  vec2 tmpvar_3;
+  tmpvar_3 = (abs(dFdx(vLocalPos)) + abs(dFdy(vLocalPos)));
+  float tmpvar_4;
+  tmpvar_4 = inversesqrt((0.5 * dot (tmpvar_3, tmpvar_3)));
+  alpha_1 = 1.0;
+  bool tmpvar_5;
+  bool tmpvar_6;
+  tmpvar_6 = bool(0);
+  tmpvar_5 = (0 == vStyle.x);
+  if (tmpvar_5) {
+    tmpvar_6 = bool(1);
+  };
+  tmpvar_5 = (tmpvar_5 || (2 == vStyle.x));
+  tmpvar_5 = (tmpvar_5 && !(tmpvar_6));
+  if (tmpvar_5) {
+    alpha_1 = float((vParams.y >= floor(
+      (vLocalPos.x + 0.5)
+    )));
+    tmpvar_6 = bool(1);
+  };
+  tmpvar_5 = (tmpvar_5 || (1 == vStyle.x));
+  tmpvar_5 = (tmpvar_5 && !(tmpvar_6));
+  if (tmpvar_5) {
+    vec2 tmpvar_7;
+    tmpvar_7 = (vLocalPos - vParams.yz);
+    alpha_1 = min (max ((0.5 - 
+      ((sqrt(dot (tmpvar_7, tmpvar_7)) - vParams.y) * tmpvar_4)
+    ), 0.0), 1.0);
+    tmpvar_6 = bool(1);
+  };
+  tmpvar_5 = (tmpvar_5 || (3 == vStyle.x));
+  tmpvar_5 = (tmpvar_5 && !(tmpvar_6));
+  if (tmpvar_5) {
+    float tmpvar_8;
+    tmpvar_8 = (vParams.y + vParams.z);
+    float tmpvar_9;
+    tmpvar_9 = (vParams.w / 2.0);
+    float tmpvar_10;
+    tmpvar_10 = (-2.0 * (float(
+      (tmpvar_8 >= (float(mod (vLocalPos.x, (2.0 * tmpvar_8)))))
+    ) - 0.5));
+    float tmpvar_11;
+    tmpvar_11 = (tmpvar_9 + ((tmpvar_9 - vParams.x) * tmpvar_10));
+    pos_2.x = (float(mod (vLocalPos.x, tmpvar_8)));
+    vec2 tmpvar_12;
+    tmpvar_12.x = 0.0;
+    tmpvar_12.y = tmpvar_11;
+    vec2 tmpvar_13;
+    tmpvar_13.x = 1.0;
+    tmpvar_13.y = -(tmpvar_10);
+    vec2 tmpvar_14;
+    tmpvar_14.x = 0.0;
+    tmpvar_14.y = tmpvar_11;
+    vec2 tmpvar_15;
+    tmpvar_15.x = 0.0;
+    tmpvar_15.y = -(tmpvar_10);
+    vec2 tmpvar_16;
+    tmpvar_16.x = vParams.z;
+    tmpvar_16.y = tmpvar_11;
+    vec2 tmpvar_17;
+    tmpvar_17.x = -1.0;
+    tmpvar_17.y = -(tmpvar_10);
+    float tmpvar_18;
+    tmpvar_18 = min (max ((0.5 - 
+      ((abs(max (
+        max (dot ((tmpvar_13 * inversesqrt(
+          dot (tmpvar_13, tmpvar_13)
+        )), (tmpvar_12 - pos_2)), dot ((tmpvar_15 * inversesqrt(
+          dot (tmpvar_15, tmpvar_15)
+        )), (tmpvar_14 - pos_2)))
+      , 
+        dot ((tmpvar_17 * inversesqrt(dot (tmpvar_17, tmpvar_17))), (tmpvar_16 - pos_2))
+      )) - vParams.x) * tmpvar_4)
+    ), 0.0), 1.0);
+    alpha_1 = tmpvar_18;
+    if ((1.0 >= vParams.x)) {
+      alpha_1 = (1.0 - float((0.5 >= tmpvar_18)));
+    };
+    tmpvar_6 = bool(1);
+  };
+  tmpvar_5 = !(tmpvar_6);
+  if (tmpvar_5) {
+    tmpvar_6 = bool(1);
+  };
+  oFragColor = vec4(alpha_1);
+}
+
+

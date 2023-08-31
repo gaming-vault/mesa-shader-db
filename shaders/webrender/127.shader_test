@@ -1,0 +1,110 @@
+[require]
+GLSL >= 1.50
+
+[vertex shader]
+#version 150
+// cs_clip_image
+// features: ["TEXTURE_2D"]
+
+uniform mat4 uTransform;
+in vec2 aPosition;
+uniform sampler2D sColor0;
+uniform sampler2D sGpuCache;
+flat out vec4 vTransformBounds;
+uniform sampler2D sTransformPalette;
+in vec4 aClipOrigins;
+in float aDevicePixelScale;
+in ivec2 aTransformIds;
+out vec2 vLocalPos;
+out vec2 vClipMaskImageUv;
+flat out vec4 vClipMaskUvInnerRect;
+in vec4 aClipTileRect;
+in ivec2 aClipDataResourceAddress;
+in vec4 aClipLocalRect;
+void main ()
+{
+  vec2 tmpvar_1;
+  vec2 tmpvar_2;
+  tmpvar_1 = aClipLocalRect.xy;
+  tmpvar_2 = aClipLocalRect.zw;
+  mat4 transform_m_3;
+  int tmpvar_4;
+  tmpvar_4 = (aTransformIds.y & 8388607);
+  ivec2 tmpvar_5;
+  tmpvar_5.x = int((8u * (
+    uint(tmpvar_4)
+   % 128u)));
+  tmpvar_5.y = int((uint(tmpvar_4) / 128u));
+  transform_m_3[0] = texelFetchOffset (sTransformPalette, tmpvar_5, 0, ivec2(0, 0));
+  transform_m_3[1] = texelFetchOffset (sTransformPalette, tmpvar_5, 0, ivec2(1, 0));
+  transform_m_3[2] = texelFetchOffset (sTransformPalette, tmpvar_5, 0, ivec2(2, 0));
+  transform_m_3[3] = texelFetchOffset (sTransformPalette, tmpvar_5, 0, ivec2(3, 0));
+  vec2 uv_rect_p0_6;
+  vec2 uv_rect_p1_7;
+  vec4 tmpvar_8;
+  tmpvar_8 = texelFetchOffset (sGpuCache, aClipDataResourceAddress, 0, ivec2(0, 0));
+  uv_rect_p0_6 = tmpvar_8.xy;
+  uv_rect_p1_7 = tmpvar_8.zw;
+  vec2 tmpvar_9;
+  tmpvar_9 = min (max (mix (aClipTileRect.xy, aClipTileRect.zw, aPosition), aClipLocalRect.xy), aClipLocalRect.zw);
+  vec4 tmpvar_10;
+  tmpvar_10.zw = vec2(0.0, 1.0);
+  tmpvar_10.xy = tmpvar_9;
+  vec4 tmpvar_11;
+  tmpvar_11 = (transform_m_3 * tmpvar_10);
+  vec4 tmpvar_12;
+  tmpvar_12.z = 0.0;
+  tmpvar_12.xy = ((tmpvar_11.xy * aDevicePixelScale) + ((aClipOrigins.xy - aClipOrigins.zw) * tmpvar_11.w));
+  tmpvar_12.w = tmpvar_11.w;
+  gl_Position = (uTransform * tmpvar_12);
+  vec4 tmpvar_13;
+  if (((aTransformIds.x >> 23) == 0)) {
+    tmpvar_13 = vec4(-1e+16, -1e+16, 1e+16, 1e+16);
+  } else {
+    vec4 tmpvar_14;
+    tmpvar_14.xy = tmpvar_1;
+    tmpvar_14.zw = tmpvar_2;
+    tmpvar_13 = tmpvar_14;
+  };
+  vTransformBounds = tmpvar_13;
+  vLocalPos = tmpvar_9;
+  vec2 tmpvar_15;
+  tmpvar_15 = vec2(textureSize (sColor0, 0));
+  vec4 tmpvar_16;
+  tmpvar_16.xy = uv_rect_p0_6;
+  tmpvar_16.zw = uv_rect_p1_7;
+  vClipMaskImageUv = (mix (tmpvar_8.xy, tmpvar_8.zw, (
+    (tmpvar_9 - aClipTileRect.xy)
+   / 
+    (aClipTileRect.zw - aClipTileRect.xy)
+  )) / tmpvar_15);
+  vClipMaskUvInnerRect = ((tmpvar_16 + vec4(0.5, 0.5, -0.5, -0.5)) / tmpvar_15.xyxy);
+}
+
+
+[fragment shader]
+#version 150
+// cs_clip_image
+// features: ["TEXTURE_2D"]
+
+precision highp float;
+out vec4 oFragColor;
+uniform sampler2D sColor0;
+flat in vec4 vTransformBounds;
+in vec2 vLocalPos;
+in vec2 vClipMaskImageUv;
+flat in vec4 vClipMaskUvInnerRect;
+void main ()
+{
+  vec2 tmpvar_1;
+  tmpvar_1.x = float((vLocalPos.x >= vTransformBounds.z));
+  tmpvar_1.y = float((vLocalPos.y >= vTransformBounds.w));
+  vec2 tmpvar_2;
+  tmpvar_2 = (vec2(greaterThanEqual (vLocalPos, vTransformBounds.xy)) - tmpvar_1);
+  vec4 tmpvar_3;
+  tmpvar_3.yzw = vec3(0.0, 0.0, 1.0);
+  tmpvar_3.x = mix (1.0, texture (sColor0, min (max (vClipMaskImageUv, vClipMaskUvInnerRect.xy), vClipMaskUvInnerRect.zw)).x, (tmpvar_2.x * tmpvar_2.y));
+  oFragColor = tmpvar_3;
+}
+
+
