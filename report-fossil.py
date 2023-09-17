@@ -386,6 +386,7 @@ def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.Set[
 
     with csv_file.open('rt') as f:
         reader = csv.reader(f)
+        stage_indices = {}
         for row in reader:
             if 'Database' in row:
                 factory = ResultFactory.from_column_names(row, inc_statistics)
@@ -397,7 +398,10 @@ def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.Set[
             app = row[db_index]
             all_apps.add(app)
             name = '{}/{}'.format(row[hash_index], executables[row[exec_index]])
-            data[(app, name)] = factory(row)
+            stage_index = stage_indices.setdefault(name, 0)
+            full_name = '{}/{}'.format(name, stage_index)
+            data[(app, full_name)] = factory(row)
+            stage_indices[name] += 1
 
     return data
 
@@ -591,7 +595,7 @@ def report_ignored(names: typing.List[str], what: str):
 
     apps: typing.Set[str] = set()
     for name in names:
-        apps.add(name.rsplit('/', 2)[0])
+        apps.add(name.rsplit('/', 3)[0])
     app_list: typing.List[str] = sorted(apps)
     msg = 'from {} apps: {}'.format(len(app_list), ', '.join(app_list[:7]))
     if len(app_list) > 7:
@@ -688,7 +692,7 @@ def main():
         for name in names:
             d0 = before.get(name)
             d1 = after.get(name)
-            app = apps.setdefault(name.rsplit('/', 2)[0], Report())
+            app = apps.setdefault(name.rsplit('/', 3)[0], Report())
             app.include(name, d0, d1)
             total.include(name, d0, d1)
 
