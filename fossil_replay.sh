@@ -32,17 +32,25 @@ for db in `find -L "$1" -type f -name "*.foz"`; do
     fi
 
     # Append stdout/stderr to file to reduce spam
-    echo "Replaying $db"
+    echo -n "Replaying $db"
     echo "Replaying $db" >> "/tmp/fossil_replay.txt"
     rm -f "$2".tmp
+
+    start_time_ns=$(date +%s%N)
     fossilize-replay --enable-pipeline-stats "$2".tmp ${@:3} "$db" 1>&2 2>> "/tmp/fossil_replay.txt"
+    end_time_ns=$(date +%s%N)
 
     # Check for failures
     if [ ! -e "$2".tmp ]; then
         rm -f "$2".tmp.__tmp.foz
-        echo "Replay of $db failed"
+        echo " failed"
         grep "pipeline crashed or hung" /tmp/fossil_replay.txt
         exit 1
+    else
+        duration_ns=$(($end_time_ns-$start_time_ns))
+        duration_s=$(($duration_ns/1000000000))
+        duration_cs=$(($(($duration_ns/10000000))-$(($duration_s*100))))
+        echo " took $duration_s.$(($duration_cs))s"
     fi
 
     # Append to result CSV
