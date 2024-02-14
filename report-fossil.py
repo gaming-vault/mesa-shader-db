@@ -101,11 +101,11 @@ statistics = [
     Statistic(internal_name='branches', csv_names=['Branches'], display_name='Branches'),
     Statistic(internal_name='pre_sgprs', csv_names=['Pre-Sched SGPRs'], display_name='PreSGPRs'),
     Statistic(internal_name='pre_vgprs', csv_names=['Pre-Sched VGPRs'], display_name='PreVGPRs'),
-
-    # Deprecated ACO statistics
-    Statistic(internal_name='cycles', csv_names=['Busy Cycles', 'Cycle Count'], display_name='Cycles'),
-    Statistic(internal_name='vmem', csv_names=['VMEM Score'], display_name='VMEM', more_is_better=True),
-    Statistic(internal_name='smem', csv_names=['SMEM Score'], display_name='SMEM', more_is_better=True),
+    Statistic(internal_name='valu', csv_names=['VALU'], display_name='VALU'),
+    Statistic(internal_name='salu', csv_names=['SALU'], display_name='SALU'),
+    Statistic(internal_name='vmem', csv_names=['VMEM'], display_name='VMEM'),
+    Statistic(internal_name='smem', csv_names=['SMEM'], display_name='SMEM'),
+    Statistic(internal_name='vopd', csv_names=['VOPD'], display_name='VOPD', more_is_better=True),
 
     # Turnip statistics
     Statistic(internal_name='nops', csv_names=['NOPs Count'], display_name='NOPs'),
