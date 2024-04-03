@@ -511,6 +511,7 @@ main(int argc, char **argv)
     addenv("ETNA_MESA_DEBUG", "shaderdb");
     addenv("PAN_MESA_DEBUG", "precompile");
     addenv("LIMA_DEBUG", "precompile");
+    addenv("ZINK_DEBUG", "shaderdb");
 
     if (!epoxy_has_egl_extension(EGL_NO_DISPLAY, "EGL_MESA_platform_gbm")) {
         fprintf(stderr, "ERROR: Missing EGL_MESA_platform_gbm\n");
