@@ -64,10 +64,10 @@ def get_results(filename, args):
                 # Skipping "Promoted 0 constants" and "compacted..." on i965.
                 # We should probably change "compacted" to just a shader size
                 # in bytes.
-                elif len(stat_split_spaces) != 2:
+                elif stat_split_spaces[0] in ['Promoted', 'compacted']:
                     continue
                 else:
-                    name = stat_split_spaces[1]
+                    name = ' '.join(stat_split_spaces[1:])
                     val = stat_split_spaces[0]
 
             if name == "inst":
