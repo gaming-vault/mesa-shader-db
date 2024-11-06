@@ -224,7 +224,7 @@ class ResultFactory:
         for i, v in enumerate(row):
             stat = self.column_to_stat[i]
             if stat and v != '':
-                setattr(result, stat.internal_name, int(v))
+                setattr(result, stat.internal_name, v if stat.is_hash else int(v))
 
         return result
 
