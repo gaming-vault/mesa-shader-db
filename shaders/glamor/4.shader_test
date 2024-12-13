@@ -1,0 +1,110 @@
+[require]
+GLSL >= 1.10
+
+[vertex shader]
+#ifdef GL_ES
+precision mediump float;
+#endif
+attribute vec4 v_position;
+attribute vec4 v_texcoord;
+varying vec2 source_texture;
+
+void main()
+{
+    gl_Position = v_position;
+    source_texture = v_texcoord.xy;
+}
+
+[fragment shader]
+#ifdef GL_ES
+precision mediump float;
+#endif
+uniform mat3 transform_mat;
+uniform int repeat_type;
+uniform int hor_ver;
+uniform float pt_slope;
+uniform float cos_val;
+uniform float p1_distance;
+uniform float pt_distance;
+varying vec2 source_texture;
+
+vec4 get_color(float stop_len);
+
+float get_stop_len()
+{
+    vec3 tmp = vec3(source_texture.x, source_texture.y, 1.0);
+    float distance;
+    float _p1_distance;
+    float _pt_distance;
+    float y_dist;
+    vec3 source_texture_trans = transform_mat * tmp;
+    
+    if(hor_ver == 0) { 
+        y_dist = source_texture_trans.y - source_texture_trans.x*pt_slope;
+        distance = y_dist * cos_val;
+        _p1_distance = p1_distance * source_texture_trans.z;
+        _pt_distance = pt_distance * source_texture_trans.z;
+        
+    } else if (hor_ver == 1) {
+        distance = source_texture_trans.x;
+        _p1_distance = p1_distance * source_texture_trans.z;
+        _pt_distance = pt_distance * source_texture_trans.z;
+    } 
+    
+    distance = (distance - _p1_distance) / _pt_distance;
+    
+    if(repeat_type == 1){
+        distance = fract(distance);
+    }
+    
+    if(repeat_type == 3) {
+        distance = abs(fract(distance * 0.5 + 0.5) * 2.0 - 1.0);
+    }
+    
+    return distance;
+}
+
+void main()
+{
+    float stop_len = get_stop_len();
+    gl_FragColor = get_color(stop_len);
+}
+
+#ifdef GL_ES
+precision mediump float;
+#endif
+uniform int n_stop;
+uniform float stops[18];
+uniform vec4 stop_colors[18];
+vec4 get_color(float stop_len)
+{
+    int i = 0;
+    vec4 stop_color_before;
+    vec4 gradient_color;
+    float stop_delta;
+    float percentage; 
+    
+    if(stop_len < stops[0])
+        return vec4(0.0, 0.0, 0.0, 0.0); 
+    for(i = 1; i < n_stop; i++) {
+        if(stop_len < stops[i])
+            break; 
+    }
+    if(i == n_stop)
+        return vec4(0.0, 0.0, 0.0, 0.0); 
+    
+    stop_color_before = stop_colors[i-1];
+    stop_delta = stops[i] - stops[i-1];
+    if(stop_delta > 2.0)
+        percentage = 0.0;
+    else if(stop_delta < 0.000001)
+        percentage = 0.0;
+    else 
+        percentage = (stop_len - stops[i-1])/stop_delta;
+    
+    gradient_color = stop_color_before;
+    if(percentage != 0.0)
+        gradient_color += (stop_colors[i] - gradient_color)*percentage;
+    return vec4(gradient_color.rgb * gradient_color.a, gradient_color.a);
+}
+
