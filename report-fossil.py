@@ -654,23 +654,36 @@ def print_affected_apps(apps: typing.Dict[str, Report]):
     print('')
 
 
-def report_ignored(names: typing.List[str], what: str):
+def report_ignored(names: typing.List[str], what: str, style: str):
     if not names:
         return
-    print('*** {} are ignored:'.format(what))
-    msg = ', '.join(names[:5])
-    if len(names) > 5:
-        msg += ', and {} more'.format(len(names) - 5)
-    print(msg)
 
-    apps: typing.Set[str] = set()
-    for name in names:
-        apps.add(name.rsplit('/', 3)[0])
-    app_list: typing.List[str] = sorted(apps)
-    msg = 'from {} apps: {}'.format(len(app_list), ', '.join(app_list[:7]))
-    if len(app_list) > 7:
-        msg += '...'
-    print(msg)
+    print('*** {} are ignored:'.format(what), end='')
+
+    if style == 'count' or style == 'full':
+        print('', len(names))
+        if style == 'count':
+            print('')
+            return
+
+    if style == 'short':
+        print('')
+        msg = ', '.join(names[:5])
+        if len(names) > 5:
+            msg += ', and {} more'.format(len(names) - 5)
+        print(msg)
+
+        apps: typing.Set[str] = set()
+        for name in names:
+            apps.add(name.rsplit('/', 3)[0])
+        app_list: typing.List[str] = sorted(apps)
+        msg = 'from {} apps: {}'.format(len(app_list), ', '.join(app_list[:7]))
+        if len(app_list) > 7:
+            msg += '...'
+        print(msg)
+    else:
+        for n in sorted(names):
+            print(' ', n)
 
     print('')
 
@@ -698,6 +711,7 @@ def main():
     parser.add_argument('--worst', **stat_list_arg, help='Show shaders which are worst')
     parser.add_argument('--best', **stat_list_arg, help='Show shaders which are best')
     parser.add_argument('--hide-table', action='store_const', const=True, help='Hide the table')
+    parser.add_argument('--ignored-style', default='short', choices=['count', 'short', 'full'], help='How to report ignored shaders')
     args = parser.parse_args()
 
     for filename in args.csv:
@@ -758,8 +772,8 @@ def main():
 
         only_in_after = list(after_names.difference(before_names))
         only_in_before = list(before_names.difference(after_names))
-        report_ignored(only_in_after, 'Shaders only in \'after\' results')
-        report_ignored(only_in_before, 'Shaders only in \'before\' results')
+        report_ignored(only_in_after, 'Shaders only in \'after\' results', args.ignored_style)
+        report_ignored(only_in_before, 'Shaders only in \'before\' results', args.ignored_style)
 
     if after is not None:
         stats_in_csv = list(before_stats | after_stats)
