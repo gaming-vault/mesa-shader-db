@@ -139,6 +139,16 @@ statistics = [
     Statistic(internal_name='source_hash', csv_names=['Source hash'], display_name='Source Hash', is_hash=True),
     Statistic(internal_name='non_ssa_regs', csv_names=['Non SSA regs after NIR'], display_name='Non SSA regs after NIR'),
     Statistic(internal_name='grf_registers', csv_names=['GRF registers'], display_name='GRF registers'),
+
+    # NAK statistics
+    Statistic(internal_name='num_gpr', csv_names=['Number of GPRs'], display_name='Number of GPRs'),
+    Statistic(internal_name='slm_size', csv_names=['SLM size'], display_name='SLM Size'),
+    Statistic(internal_name='static_cycle_count', csv_names=['Static cycle count'], display_name='Static cycle count'),
+    Statistic(internal_name='spills_to_mem', csv_names=['Spills to memory'], display_name='Spills to memory'),
+    Statistic(internal_name='fills_from_mem', csv_names=['Fills from memory'], display_name='Fills from memory'),
+    Statistic(internal_name='spills_to_reg', csv_names=['Spills to reg'], display_name='Spills to reg'),
+    Statistic(internal_name='fills_from_reg', csv_names=['Fills from reg'], display_name='Fills from reg'),
+    Statistic(internal_name='max_warps_per_sm', csv_names=['Max warps/SM'], display_name='Max warps/SM', more_is_better=True),
 ]
 
 for n in range(8):
@@ -644,6 +654,8 @@ def main():
                     drivers.add('turnip')
                 elif 'TMU Fills' in row:
                     drivers.add('v3dv')
+                elif 'SLM size' in row:
+                    drivers.add('nvk')
                 else:
                     continue
 
