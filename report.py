@@ -77,8 +77,8 @@ def get_results(filename, args):
                 (spills, fills) = val.split(':')
                 result_group['spills'] = int(spills)
                 result_group['fills'] = int(fills)
-            elif val.isnumeric():
-                result_group[name] = int(val)
+            elif val.replace('.', '').isnumeric():
+                result_group[name] = float(val)
             else:
                 result_group[name] = val
 
