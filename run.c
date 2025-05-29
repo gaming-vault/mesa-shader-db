@@ -878,8 +878,8 @@ retry:
                     else
                         glGetProgramInfoLog(prog, sizeof(log), &length, log);
 
-                    fprintf(stderr, "ERROR: failed to link program:\n%s\n",
-                            log);
+                    fprintf(stderr, "ERROR: failed to link %s:\n%s\n",
+                            current_shader_name, log);
                 } else if (generate_prog_bin) {
                     /* generating shader program binary */
                     char *prog_buf;
