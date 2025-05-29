@@ -51,13 +51,20 @@ def calculate_percent_change(b, a):
     return 100 * float(a - b) / float(b)
 
 
-def format_table_cell(n, more_is_better=False, colored=True, is_percent=False, min_width=10):
+def format_table_cell(n, more_is_better=False, colored=True, is_percent=False):
+    min_width = 7
+
     if is_percent:
         if abs(n) < 0.01:
-            return "{:^{width}}".format(".", width=min_width)
-        min_width = min_width - 2
+            return "{:>{width}}".format(".   ", width=min_width)
 
-    str = ("{:>{width}.2f} %" if is_percent else "{:>{width}}").format(n, width=min_width)
+        if n <= -100 or n >= 1000:
+            str = "{:>{width}.1f}%".format(n, width=min_width - 1)
+        else:
+            str = "{:>{width}.2f}%".format(n, width=min_width - 1)
+    else:
+        str = "{:>{width}}".format(n, width=min_width)
+
     if colored:
         if n > 0.5:
             str = (set_green if more_is_better else set_red) + str + set_normal
@@ -66,9 +73,9 @@ def format_table_cell(n, more_is_better=False, colored=True, is_percent=False, m
     return str
 
 
-def format_percent_change(b, a, more_is_better=False, colored=True, min_width=8):
+def format_percent_change(b, a, more_is_better=False, colored=True):
     percent = calculate_percent_change(b, a)
-    return format_table_cell(percent, more_is_better, colored, min_width=min_width, is_percent=True)
+    return format_table_cell(percent, more_is_better, colored, is_percent=True)
 
 
 def cmp_max_unit(current, comp):
@@ -92,18 +99,19 @@ class si_stats:
         # variable, full name, table name, units
         ('sgprs', 'SGPRs', 'SGPRs', ''),
         ('vgprs', 'VGPRs', 'VGPRs', ''),
-        ('spilled_sgprs', 'Spilled SGPRs', 'SpillSGPR', ''),
-        ('spilled_vgprs', 'Spilled VGPRs', 'SpillVGPR', ''),
-        ('privmem_vgprs', 'Private memory VGPRs', 'PrivVGPR', ''),
+        ('spilled_sgprs', 'Spilled SGPRs', 'SpillS', ''),
+        ('spilled_vgprs', 'Spilled VGPRs', 'SpillV', ''),
+        ('privmem_vgprs', 'Private memory VGPRs', 'PrivV', ''),
         ('scratch_size', 'Scratch size', 'Scratch', 'dwords per thread'),
-        ('code_size', 'Code Size', 'CodeSize', 'bytes'),
-        ('maxwaves', 'Max Waves', 'MaxWaves', ''),
-        ('ls_outputs', 'LS Outputs', 'LSOutputs', ''),
-        ('hs_outputs', 'HS Outputs', 'HSOutputs', ''),
-        ('hs_patch_outputs', 'HS Patch Outputs', 'PatchOuts', ''),
-        ('es_outputs', 'ES Outputs', 'ESOutputs', ''),
-        ('gs_outputs', 'GS Outputs', 'GSOutputs', ''),
-        ('vs_outputs', 'VS Outputs', 'VSOutputs', ''),
+        ('code_size', 'Code Size', 'CodeSiz', 'bytes'),
+        ('maxwaves', 'Max Waves', 'MaxWavs', ''),
+        ('ls_outputs', 'LS Outputs', 'LSOuts', ''),
+        ('hs_outputs', 'HS Outputs', 'HSOuts', ''),
+        ('hs_patch_outputs', 'HS Patch Outputs', 'PatchOu', ''),
+        ('es_outputs', 'ES Outputs', 'ESOuts', ''),
+        ('gs_outputs', 'GS Outputs', 'GSOuts', ''),
+        ('vs_outputs', 'VS Outputs', 'VSOuts', ''),
+        ('inline_uniforms', 'Inline Uniforms', 'InliUni', '')
     ]
 
     def __init__(self):
@@ -202,7 +210,7 @@ class si_parser(object):
             r"LDS: ([0-9]+) Scratch: ([0-9]+) Max Waves: ([0-9]+) Spilled SGPRs: " +
             r"([0-9]+) Spilled VGPRs: ([0-9]+) PrivMem VGPRs: ([0-9]+) LSOutputs: ([0-9]+) " +
             r"HSOutputs: ([0-9]+) HSPatchOuts: ([0-9]+) ESOutputs: ([0-9]+) GSOutputs: ([0-9]+) " +
-            r"VSOutputs: ([0-9]+)"),
+            r"VSOutputs: ([0-9]+) PSOutputs: [0-9]+ InlineUniforms: ([0-9]+)"),
         re.compile(
             r"^Shader Stats: SGPRS: ([0-9]+) VGPRS: ([0-9]+) Code Size: ([0-9]+) " +
             r"LDS: ([0-9]+) Scratch: ([0-9]+) Max Waves: ([0-9]+) Spilled SGPRs: " +
@@ -249,12 +257,13 @@ class si_parser(object):
                 self._stats.spilled_sgprs = int(match.group(7))
                 self._stats.spilled_vgprs = int(match.group(8))
                 self._stats.privmem_vgprs = int(match.group(9)) if match.lastindex >= 9 else 0
-                self._stats.ls_outputs = int(match.group(10)) if match.lastindex >= 17 else 0
-                self._stats.hs_outputs = int(match.group(11)) if match.lastindex >= 17 else 0
-                self._stats.hs_patch_outputs = int(match.group(12)) if match.lastindex >= 17 else 0
-                self._stats.es_outputs = int(match.group(13)) if match.lastindex >= 17 else 0
-                self._stats.gs_outputs = int(match.group(14)) if match.lastindex >= 17 else 0
-                self._stats.vs_outputs = int(match.group(15)) if match.lastindex >= 17 else 0
+                self._stats.ls_outputs = int(match.group(10)) if match.lastindex >= 15 else 0
+                self._stats.hs_outputs = int(match.group(11)) if match.lastindex >= 15 else 0
+                self._stats.hs_patch_outputs = int(match.group(12)) if match.lastindex >= 15 else 0
+                self._stats.es_outputs = int(match.group(13)) if match.lastindex >= 15 else 0
+                self._stats.gs_outputs = int(match.group(14)) if match.lastindex >= 15 else 0
+                self._stats.vs_outputs = int(match.group(15)) if match.lastindex >= 15 else 0
+                self._stats.inline_uniforms = int(match.group(16)) if match.lastindex >= 16 else 0
                 old_stats = self._stats
                 self._stats = None
                 return old_stats
@@ -500,36 +509,36 @@ class grouped_stats:
         if not is_different(self.before, self.after):
             return
 
-        print(("| {:{app_width}} |{:{shader_width}}|" + "{}|" * len(si_stats.metrics)).format(
+        print(("|{:{app_width}}|{:{shader_width}}|" + "{}|" * len(si_stats.metrics)).format(
             name,
             self.num_shaders,
-            format_percent_change(self.before.sgprs, self.after.sgprs, min_width=len(legend[1])),
-            format_percent_change(self.before.vgprs, self.after.vgprs, min_width=len(legend[2])),
-            format_percent_change(self.before.spilled_sgprs, self.after.spilled_sgprs, min_width=len(legend[3])),
-            format_percent_change(self.before.spilled_vgprs, self.after.spilled_vgprs, min_width=len(legend[4])),
-            format_percent_change(self.before.privmem_vgprs, self.after.privmem_vgprs, min_width=len(legend[5])),
-            format_percent_change(self.before.scratch_size, self.after.scratch_size, min_width=len(legend[6])),
-            format_percent_change(self.before.code_size, self.after.code_size, min_width=len(legend[7])),
-            format_percent_change(self.before.maxwaves, self.after.maxwaves, min_width=len(legend[8]), more_is_better=True),
-            format_percent_change(self.before.ls_outputs, self.after.ls_outputs, min_width=len(legend[9])),
-            format_percent_change(self.before.hs_outputs, self.after.hs_outputs, min_width=len(legend[10])),
-            format_percent_change(self.before.hs_patch_outputs, self.after.hs_patch_outputs, min_width=len(legend[11])),
-            format_percent_change(self.before.es_outputs, self.after.es_outputs, min_width=len(legend[12])),
-            format_percent_change(self.before.gs_outputs, self.after.gs_outputs, min_width=len(legend[13])),
-            format_percent_change(self.before.vs_outputs, self.after.vs_outputs, min_width=len(legend[14])),
+            format_percent_change(self.before.sgprs, self.after.sgprs),
+            format_percent_change(self.before.vgprs, self.after.vgprs),
+            format_percent_change(self.before.spilled_sgprs, self.after.spilled_sgprs),
+            format_percent_change(self.before.spilled_vgprs, self.after.spilled_vgprs),
+            format_percent_change(self.before.privmem_vgprs, self.after.privmem_vgprs),
+            format_percent_change(self.before.scratch_size, self.after.scratch_size),
+            format_percent_change(self.before.code_size, self.after.code_size),
+            format_percent_change(self.before.maxwaves, self.after.maxwaves, more_is_better=True),
+            format_percent_change(self.before.ls_outputs, self.after.ls_outputs),
+            format_percent_change(self.before.hs_outputs, self.after.hs_outputs),
+            format_percent_change(self.before.hs_patch_outputs, self.after.hs_patch_outputs),
+            format_percent_change(self.before.es_outputs, self.after.es_outputs),
+            format_percent_change(self.before.gs_outputs, self.after.gs_outputs),
+            format_percent_change(self.before.vs_outputs, self.after.vs_outputs),
+            format_percent_change(self.before.inline_uniforms, self.after.inline_uniforms),
             app_width=align,
             shader_width=len(legend[0])))
 
     def print_regression(self, name, field):
         more_is_better = field == "maxwaves"
-        print(" {:6}{:6}{} {}   {:90}".format(
+        print(" {:6}{:6}   {}    {}   {:90}".format(
             self.before.__dict__[field],
             self.after.__dict__[field],
             format_table_cell(self.after.__dict__[field] - self.before.__dict__[field],
                               more_is_better=more_is_better),
             format_percent_change(self.before.__dict__[field], self.after.__dict__[field],
-                                  more_is_better=more_is_better,
-                                  min_width=len("Percentage")),
+                                  more_is_better=more_is_better),
             name))
 
 
@@ -569,8 +578,8 @@ def print_tables(before_all_results, after_all_results):
             app = "(unknown)"
         else:
             app = match_app.group(1)
-        if len(app) > 22:
-            app = app[0:19] + ".."
+        if len(app) > 19:
+            app = app[0:16] + ".."
 
         before_test_results = before_all_results.get(file)
         after_test_results = after_all_results.get(file)
@@ -664,7 +673,7 @@ def print_tables(before_all_results, after_all_results):
                 print_yellow(" Before After     Delta Percentage")
             stats.print_regression(name, field)
             num += 1
-            if num == 24:
+            if num == 200:
                 break
         if num > 0:
             print("")
@@ -694,15 +703,15 @@ def print_tables(before_all_results, after_all_results):
                 print_yellow(" Before After     Delta Percentage")
             stats.print_regression(name, field)
             num += 1
-            if num == 24:
+            if num == 200:
                 break
         if num > 0:
             print("")
 
     # percentages
     longest_app_name = max(longest_app_name, len("Affected shaders"))
-    title = "| {:^{width}} |".format("AFFECTED APPS", width=longest_app_name)
-    legend = ["{:^9}".format(s) for s in ["Shaders"] + [m[2] for m in metrics]]
+    title = "|{:^{width}}|".format("AFFECTED APPS", width=longest_app_name)
+    legend = ["Shaders"] + ["{:^7}".format(s) for s in [m[2] for m in metrics]]
     header = title + "|".join(legend) + "|"
     print_yellow(header)
     print("|".join(["-" * len(a) for a in (header).split("|")]))
