@@ -353,33 +353,22 @@ report_attrs['num_affected_shaders'] = attr.ib(0, type=int)
 @attr.s(slots=True, these=report_attrs)
 class Report(ReportProtocol):
 
+    def _discard_stats(self, name: str, stats: typing.List[typing.Tuple[Diff, int, int]]) -> None:
+        for member, d0_m, d1_m in stats:
+            member.old -= d0_m
+            member.new -= d1_m
+            if name in member.helped:
+                del member.helped[name]
+            if name in member.hurt:
+                del member.hurt[name]
+
     def include(self, name: str, d0: Result, d1: Result) -> None:
         self.num_shaders += 1
-
-        # Figure out whether a given statistic change means we need to
-        # ignore all others.
-        discard_all_but = None
-        for stat in statistics:
-            m = stat.internal_name
-            d0_m: typing.Optional[int] = getattr(d0, m)
-            if d0_m is None:
-                continue
-            d1_m: typing.Optional[int] = getattr(d1, m)
-            if d1_m is None:
-                continue
-
-            if d0_m != d1_m and stat.change_discard_others:
-                discard_all_but = stat.internal_name
-                break
 
         affected = False
         stats: typing.List[typing.Tuple[Diff, int, int]] = []
         for stat in statistics:
             m = stat.internal_name
-
-            # Should this statistic be ignored?
-            if discard_all_but is not None and m != discard_all_but:
-                continue
 
             d0_m = getattr(d0, m)
             if d0_m is None:
@@ -390,6 +379,10 @@ class Report(ReportProtocol):
 
             if stat.is_hash:
                 affected = affected or d0_m != d1_m
+                if d0_m != d1_m and stat.change_discard_others:
+                    self._discard_stats(name, stats)
+                    stats = []
+                    break
                 continue
 
             member: Diff = getattr(self, m)
@@ -404,6 +397,12 @@ class Report(ReportProtocol):
                     member.hurt[name] = ProgramDiff(name, d0_m, d1_m)
 
                 affected = True
+
+                # If true, this statistic change means we need to ignore all others.
+                if stat.change_discard_others:
+                    self._discard_stats(name, stats[:-1])
+                    stats = [stats[-1]]
+                    break
 
         if affected:
             self.num_affected_shaders += 1
