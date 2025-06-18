@@ -45,6 +45,7 @@ if typing.TYPE_CHECKING:
 
     class ReportProtocol(typing_extensions.Protocol):
 
+        _include_fn: typing.Callable[[Report, str, Result, Result], None | bool]
         statistics: typing.List[Statistic]
         num_shaders: int
         num_affected_shaders: int
@@ -350,8 +351,12 @@ class Diff(DiffProtocol):
         return bool(self.helped) or bool(self.hurt)
 
 
+def report_include_fn_factory(report):
+    return report._gen_include(tuple(report.statistics))
+
 report_attrs: typing.Dict[str, object] = {}
 report_attrs['statistics'] = attr.ib()
+report_attrs['_include_fn'] = attr.ib(default=attr.Factory(report_include_fn_factory, takes_self=True))
 for stat in statistics:
     if stat.is_hash:
         continue
@@ -374,53 +379,64 @@ class Report(ReportProtocol):
             if name in member.hurt:
                 del member.hurt[name]
 
+    @classmethod
+    def _gen_include_internal(cls, stats: typing.List[Statistic]):
+        src = '''def include(report, name, d0, d1):
+    affected = False\n'''
+
+        for i, stat in enumerate(stats):
+            m = stat.internal_name
+            src += f'''    d0_m = d0.{stat.internal_name}
+    d1_m = d1.{stat.internal_name}
+    if d0_m != None and d1_m != None:\n'''
+            if stat.is_hash:
+                src += '        affected = affected or d0_m != d1_m\n'
+            else:
+                src += f'''        member = report.{stat.internal_name}
+        member.old += d0_m
+        member.new += d1_m
+        stat{i} = (d0_m, d1_m)
+        if d0_m != d1_m:
+            if d1_m {'>' if stat.more_is_better else '<'} d0_m:
+                member.helped[name] = ProgramDiff(name, d0_m, d1_m)
+            else:
+                member.hurt[name] = ProgramDiff(name, d0_m, d1_m)
+            affected = True
+'''
+
+        src += '''    if affected:
+        report.num_affected_shaders += 1\n'''
+        for i, stat in enumerate(stats):
+            if stat.is_hash:
+                continue
+            src += f'''        report.{stat.internal_name}.old_affected += stat{i}[0]
+        report.{stat.internal_name}.new_affected += stat{i}[1]
+'''
+        src += '    return affected\n'
+
+        g: typing.Dict[str, typing.Any] = {'ProgramDiff': ProgramDiff}
+        exec(src, g)
+        return g['include']
+
+    @classmethod
+    @functools.cache
+    def _gen_include(cls, stats: typing.Tuple[Statistic]):
+        change_discard_others = [s for s in stats if s.change_discard_others]
+        if len(change_discard_others) > 0:
+            include_funcs = [cls._gen_include_internal([s]) for s in change_discard_others]
+            rest = cls._gen_include_internal([s for s in stats if not s.change_discard_others])
+            def include_fn(report, name, d0, d1):
+                for fn in include_funcs:
+                    if fn(report, name, d0, d1):
+                        return
+                rest(report, name, d0, d1)
+            return include_fn
+        else:
+            return cls._gen_include_internal(list(stats))
+
     def include(self, name: str, d0: Result, d1: Result) -> None:
         self.num_shaders += 1
-
-        affected = False
-        stats: typing.List[typing.Tuple[Diff, int, int]] = []
-        for stat in self.statistics:
-            m = stat.internal_name
-
-            d0_m = getattr(d0, m)
-            if d0_m is None:
-                continue
-            d1_m = getattr(d1, m)
-            if d1_m is None:
-                continue
-
-            if stat.is_hash:
-                affected = affected or d0_m != d1_m
-                if d0_m != d1_m and stat.change_discard_others:
-                    self._discard_stats(name, stats)
-                    stats = []
-                    break
-                continue
-
-            member: Diff = getattr(self, m)
-            member.old += d0_m
-            member.new += d1_m
-
-            stats.append((member, d0_m, d1_m))
-            if d0_m != d1_m:
-                if (d1_m > d0_m) == member.stat.more_is_better:
-                    member.helped[name] = ProgramDiff(name, d0_m, d1_m)
-                else:
-                    member.hurt[name] = ProgramDiff(name, d0_m, d1_m)
-
-                affected = True
-
-                # If true, this statistic change means we need to ignore all others.
-                if stat.change_discard_others:
-                    self._discard_stats(name, stats[:-1])
-                    stats = [stats[-1]]
-                    break
-
-        if affected:
-            self.num_affected_shaders += 1
-            for member, d0_m, d1_m in stats:
-                member.old_affected += d0_m
-                member.new_affected += d1_m
+        self._include_fn(self, name, d0, d1)
 
     def get_diffs(self) -> typing.List[Diff]:
         return [getattr(self, stat.internal_name) for stat in statistics if hasattr(self, stat.internal_name)]
