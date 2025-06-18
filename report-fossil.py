@@ -66,11 +66,14 @@ else:
     set_red, set_green, set_yellow, set_normal = '', '', '', ''
 
 
+def convert_csv_names(names: typing.List[str]) -> typing.FrozenSet[str]:
+    return frozenset(names)
+
 @attr.s(frozen=True, slots=True)
 class Statistic(typing.Generic[T]):
 
     internal_name : str = attr.ib()
-    csv_names : typing.FrozenSet[str] = attr.ib(converter=frozenset)
+    csv_names : typing.FrozenSet[str] = attr.ib(converter=convert_csv_names)
     display_name : str = attr.ib()
     more_is_better : bool = attr.ib(False)
     is_hash : bool = attr.ib(False)
@@ -79,7 +82,7 @@ class Statistic(typing.Generic[T]):
     change_discard_others : bool = attr.ib(False)
 
 
-statistics = [
+statistics: typing.List[Statistic] = [
     # Generic statistics
     Statistic(internal_name='max_waves', csv_names=['Subgroups per SIMD', 'Max Waves Per Core'], display_name='MaxWaves', more_is_better=True),
     Statistic(internal_name='instrs', csv_names=['Instructions', 'Instruction Count'], display_name='Instrs'),
@@ -378,10 +381,10 @@ class Report(ReportProtocol):
             if discard_all_but is not None and m != discard_all_but:
                 continue
 
-            d0_m: typing.Optional[int] = getattr(d0, m)
+            d0_m = getattr(d0, m)
             if d0_m is None:
                 continue
-            d1_m: typing.Optional[int] = getattr(d1, m)
+            d1_m = getattr(d1, m)
             if d1_m is None:
                 continue
 
@@ -426,7 +429,7 @@ def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.Set[
 
     with csv_file.open('rt') as f:
         reader = csv.reader(f)
-        stage_indices = {}
+        stage_indices: typing.Dict[str, int] = {}
         for row in reader:
             if 'Database' in row:
                 factory = ResultFactory.from_column_names(row, inc_statistics)
