@@ -31,6 +31,7 @@ import os
 import os.path
 import sys
 import importlib
+import functools
 
 import attr
 
@@ -240,36 +241,45 @@ class Result:
 @attr.s(slots=True)
 class ResultFactory:
 
-    column_to_stat: typing.List[typing.Optional[Statistic]] = attr.ib()
+    stats: typing.List[Statistic] = attr.ib()
+    func: typing.Callable[[typing.List[str]], Result] = attr.ib()
 
     @classmethod
-    def from_column_names(cls, column_names: typing.List[str],
-                          inc_statistics: typing.Optional[typing.Set[Statistic]]):
-        column_to_stat = []
-        for name in column_names:
+    @functools.cache
+    def from_column_names(cls, column_names: typing.Tuple[str],
+                          inc_statistics: typing.Optional[typing.FrozenSet[Statistic]]):
+        stats = []
+        src = '''def get_result(row):
+    result = Result()\n'''
+        for i, name in enumerate(column_names):
             def filter_fn(stat):
                 if inc_statistics and stat not in inc_statistics:
                     return False
                 return name in stat.csv_names
-            column_to_stat.append(next(filter(filter_fn, statistics), None))
-        return cls(column_to_stat)
+            stat = next(filter(filter_fn, statistics), None)
+            if not stat:
+                continue
+
+            stats.append(stat)
+            src += f'    v = row[{i}]\n'
+            if stat.is_hash:
+                src += f'    if v: result.{stat.internal_name} = v\n'
+            elif stat.is_float:
+                src += f'    if v: result.{stat.internal_name} = float(v)\n'
+            elif stat.is_bool:
+                src += f'    if v:\n'
+                src += f'        assert(v in (\'true\', \'false\'))\n'
+                src += f'        result.{stat.internal_name} = 1 if v == \'true\' else 0\n'
+            else:
+                src += f'    if v: result.{stat.internal_name} = int(v)\n'
+        src += '    return result\n'
+
+        g: typing.Dict[str, typing.Any] = {'Result': Result}
+        exec(src, g)
+        return ResultFactory(stats, g['get_result'])
 
     def __call__(self, row: typing.List[str]) -> Result:
-        result = Result()
-        for i, v in enumerate(row):
-            stat = self.column_to_stat[i]
-            if stat and v != '':
-                if stat.is_hash:
-                    setattr(result, stat.internal_name, v)
-                elif stat.is_float:
-                    setattr(result, stat.internal_name, float(v))
-                elif stat.is_bool:
-                    assert(v in ('true', 'false'))
-                    setattr(result, stat.internal_name, 1 if v == 'true' else 0)
-                else:
-                    setattr(result, stat.internal_name, int(v))
-
-        return result
+        return self.func(row)
 
 
 def calculate_delta(diff: 'DiffProtocol', stat:Statistic, spec:str = '{}') -> str:
@@ -425,7 +435,7 @@ class Report(ReportProtocol):
                       **diffs)
 
 
-def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.Set[Statistic]],
+def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.FrozenSet[Statistic]],
              all_apps: typing.Set[str], stats: typing.Set[Statistic]) -> typing.Dict[typing.Tuple[str, str], Result]:
     data: typing.Dict[typing.Tuple[str, str], Result] = {}
 
@@ -434,8 +444,8 @@ def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.Set[
         stage_indices: typing.Dict[str, int] = {}
         for row in reader:
             if 'Database' in row:
-                factory = ResultFactory.from_column_names(row, inc_statistics)
-                stats.update(set(s for s in factory.column_to_stat if s))
+                factory = ResultFactory.from_column_names(tuple(row), inc_statistics)
+                stats.update(set(factory.stats))
                 db_index = row.index('Database')
                 hash_index = row.index('Pipeline hash')
                 exec_index = row.index('Executable name')
@@ -709,7 +719,7 @@ def main():
 
     inc_statistics = None
     if args.stats:
-        inc_statistics = set(stat for stat in statistics if stat.display_name in args.stats)
+        inc_statistics = frozenset(stat for stat in statistics if stat.display_name in args.stats)
 
     all_apps: typing.Set[str] = set()
     before_stats, after_stats = set(), set()
