@@ -734,12 +734,12 @@ def main():
         report_ignored(only_in_before, 'Shaders only in \'before\' results')
 
     if after is not None:
-        apps = {}
+        apps = {app: Report() for app in app_filter}
         total = Report()
         for name in names:
             d0 = before.get(name)
             d1 = after.get(name)
-            app = apps.setdefault(name.rsplit('/', 3)[0], Report())
+            app = apps.get(name.rsplit('/', 3)[0])
             app.include(name, d0, d1)
             total.include(name, d0, d1)
 
