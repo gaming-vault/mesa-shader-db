@@ -74,6 +74,7 @@ class Statistic(typing.Generic[T]):
     display_name : str = attr.ib()
     more_is_better : bool = attr.ib(False)
     is_hash : bool = attr.ib(False)
+    is_float: bool = attr.ib(False)
     change_discard_others : bool = attr.ib(False)
 
 
@@ -122,8 +123,8 @@ statistics = [
     # v3dv statistics
     Statistic(internal_name='thread_count', csv_names=['Thread Count'], display_name='Thread Count'),
     Statistic(internal_name='spill_size', csv_names=['Spill Size'], display_name='Spill Size'),
-    Statistic(internal_name='spills', csv_names=['TMU Spills'], display_name='Spills'),
-    Statistic(internal_name='fills', csv_names=['TMU Fills'], display_name='Fills'),
+    Statistic(internal_name='tmu_spills', csv_names=['TMU Spills'], display_name='Spills'),
+    Statistic(internal_name='tmu_fills', csv_names=['TMU Fills'], display_name='Fills'),
     Statistic(internal_name='read_stalls', csv_names=['Read Stalls'], display_name='Read Stalls'),
 
     # Anv statistics
@@ -149,6 +150,18 @@ statistics = [
     Statistic(internal_name='spills_to_reg', csv_names=['Spills to reg'], display_name='Spills to reg'),
     Statistic(internal_name='fills_from_reg', csv_names=['Fills from reg'], display_name='Fills from reg'),
     Statistic(internal_name='max_warps_per_sm', csv_names=['Max warps/SM'], display_name='Max warps/SM', more_is_better=True),
+
+    # panvk statistics
+    Statistic(internal_name='fma', csv_names=['FMA'], display_name='Estimated normalized FMA cycles', is_float=True),
+    Statistic(internal_name='cvt', csv_names=['CVT'], display_name='Estimated normalized CVT cycles', is_float=True),
+    Statistic(internal_name='sfu', csv_names=['SFU'], display_name='Estimated normalized SFU cycles', is_float=True),
+    Statistic(internal_name='varying', csv_names=['Varying'], display_name='Estimated normalized Varying cycles', is_float=True),
+    Statistic(internal_name='texture', csv_names=['Texture'], display_name='Estimated normalized Texture cycles', is_float=True),
+    Statistic(internal_name='load_store', csv_names=['Load/store'], display_name='Estimated normalized Load/Store cycles', is_float=True),
+    Statistic(internal_name='threads', csv_names=['Threads'], display_name='Maximum number of threads', more_is_better=True),
+    Statistic(internal_name='loops', csv_names=['Loops'], display_name='Number of hardware loops'),
+    Statistic(internal_name='spills', csv_names=['Spills'], display_name='Number of spill instructions'),
+    Statistic(internal_name='fills', csv_names=['Fills'], display_name='Number of fill instructions'),
 ]
 
 for n in range(8):
@@ -203,6 +216,9 @@ executables = {
     'SIMD8 fragment': 'fs.8',
     'SIMD16 fragment': 'fs.16',
     'SIMD32 fragment': 'fs.32',
+
+    # panvk executable names
+    'varying': 'varying',
 }
 
 
@@ -235,7 +251,12 @@ class ResultFactory:
         for i, v in enumerate(row):
             stat = self.column_to_stat[i]
             if stat and v != '':
-                setattr(result, stat.internal_name, v if stat.is_hash else int(v))
+                if stat.is_hash:
+                    setattr(result, stat.internal_name, v)
+                elif stat.is_float:
+                    setattr(result, stat.internal_name, float(v))
+                else:
+                    setattr(result, stat.internal_name, int(v))
 
         return result
 
@@ -656,6 +677,8 @@ def main():
                     drivers.add('v3dv')
                 elif 'SLM size' in row:
                     drivers.add('nvk')
+                elif 'Varying' in row:
+                    drivers.add('panvk')
                 else:
                     continue
 
