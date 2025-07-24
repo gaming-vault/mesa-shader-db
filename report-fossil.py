@@ -75,6 +75,7 @@ class Statistic(typing.Generic[T]):
     more_is_better : bool = attr.ib(False)
     is_hash : bool = attr.ib(False)
     is_float: bool = attr.ib(False)
+    is_bool: bool = attr.ib(False)
     change_discard_others : bool = attr.ib(False)
 
 
@@ -255,6 +256,9 @@ class ResultFactory:
                     setattr(result, stat.internal_name, v)
                 elif stat.is_float:
                     setattr(result, stat.internal_name, float(v))
+                elif stat.is_bool:
+                    assert(v in ('true', 'false'))
+                    setattr(result, stat.internal_name, 1 if v == 'true' else 0)
                 else:
                     setattr(result, stat.internal_name, int(v))
 
