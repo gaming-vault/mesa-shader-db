@@ -112,6 +112,7 @@ statistics = [
     # Turnip statistics
     Statistic(internal_name='nops', csv_names=['NOPs Count'], display_name='NOPs'),
     Statistic(internal_name='movs', csv_names=['MOV Count'], display_name='MOVs'),
+    Statistic(internal_name='covs', csv_names=['COV Count'], display_name='COVs'),
     Statistic(internal_name='full', csv_names=['Registers used'], display_name='Full'),
     Statistic(internal_name='half', csv_names=['Half-registers used'], display_name='Half'),
     Statistic(internal_name='ss', csv_names=['Instructions with SS sync bit'], display_name='(ss)'),
@@ -120,6 +121,8 @@ statistics = [
     Statistic(internal_name='systall', csv_names=['Estimated cycles stalled on SY'], display_name='(sy)-stall'),
     Statistic(internal_name='stp', csv_names=['STP Count'], display_name='STPs'),
     Statistic(internal_name='ldp', csv_names=['LDP Count'], display_name='LDPs'),
+    Statistic(internal_name='preamble_instrs', csv_names=['Preamble Instruction Count'], display_name='Preamble Instrs'),
+    Statistic(internal_name='early_preamble', csv_names=['Early preamble'], display_name='Early Preamble', is_bool=True, more_is_better=True),
 
     # v3dv statistics
     Statistic(internal_name='thread_count', csv_names=['Thread Count'], display_name='Thread Count'),
