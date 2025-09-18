@@ -457,7 +457,7 @@ def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.Froz
 
     with csv_file.open('rt') as f:
         reader = csv.reader(f)
-        stage_indices: typing.Dict[str, int] = {}
+        stage_indices: typing.Dict[typing.Tuple[str, str], int] = {}
         for row in reader:
             if 'Database' in row:
                 factory = ResultFactory.from_column_names(tuple(row), inc_statistics)
@@ -470,10 +470,10 @@ def read_csv(csv_file: pathlib.Path, inc_statistics: typing.Optional[typing.Froz
             app = row[db_index]
             all_apps.add(app)
             name = '{}/{}'.format(row[hash_index], executables[row[exec_index]])
-            stage_index = stage_indices.setdefault(name, 0)
+            stage_index = stage_indices.setdefault((app, name), 0)
             full_name = '{}/{}'.format(name, stage_index)
             data[(app, full_name)] = factory(row)
-            stage_indices[name] += 1
+            stage_indices[(app, name)] += 1
 
     return data
 
