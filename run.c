@@ -480,6 +480,93 @@ create_context(EGLDisplay egl_dpy, EGLConfig cfg, enum shader_type type)
     return EGL_NO_CONTEXT;
 }
 
+static const char *shader_type_str(enum shader_type type)
+{
+    switch (type) {
+    case TYPE_CORE:
+        return "core";
+    case TYPE_COMPAT:
+        return "compat";
+    case TYPE_ES:
+        return "ES";
+    case TYPE_VP:
+        return "VP";
+    case TYPE_FP:
+        return "FP";
+    default:
+        return "Unknown";
+    }
+}
+
+static int fprint_api_mask(FILE *fp, EGLint api_mask)
+{
+    int len = 0;
+
+    if (api_mask & EGL_OPENGL_BIT)
+        len += fprintf(fp, "GL");
+    if (api_mask & EGL_OPENGL_ES3_BIT)
+        len += fprintf(fp, "%sES3", len ? ", ": "");
+    if (api_mask & EGL_OPENGL_ES2_BIT)
+        len += fprintf(fp, "%sES2", len ? ", ": "");
+    if (api_mask & EGL_OPENGL_ES_BIT)
+        len += fprintf(fp, "%sES", len ? ", ": "");
+
+    return len;
+}
+
+static EGLConfig find_config(EGLDisplay display)
+{
+    const EGLint api_attempts[] = {
+        EGL_OPENGL_BIT | EGL_OPENGL_ES3_BIT | EGL_OPENGL_ES2_BIT | EGL_OPENGL_ES_BIT,
+        EGL_OPENGL_BIT | EGL_OPENGL_ES3_BIT | EGL_OPENGL_ES2_BIT,
+        EGL_OPENGL_BIT | EGL_OPENGL_ES3_BIT,
+        EGL_OPENGL_BIT | EGL_OPENGL_ES2_BIT | EGL_OPENGL_ES_BIT,
+        EGL_OPENGL_BIT | EGL_OPENGL_ES2_BIT,
+        EGL_OPENGL_BIT | EGL_OPENGL_ES_BIT,
+        EGL_OPENGL_BIT,
+        EGL_OPENGL_ES3_BIT | EGL_OPENGL_ES2_BIT | EGL_OPENGL_ES_BIT,
+        EGL_OPENGL_ES3_BIT | EGL_OPENGL_ES2_BIT,
+        EGL_OPENGL_ES3_BIT | EGL_OPENGL_ES_BIT,
+        EGL_OPENGL_ES3_BIT,
+        EGL_OPENGL_ES2_BIT | EGL_OPENGL_ES_BIT,
+        EGL_OPENGL_ES2_BIT,
+        EGL_OPENGL_ES_BIT,
+    };
+    EGLint config_attribs[] = {
+        EGL_RENDERABLE_TYPE, 0,
+        EGL_NONE
+    };
+    EGLConfig out = NULL;
+    EGLint num_configs;
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(api_attempts); i++) {
+        config_attribs[1] = api_attempts[i];
+        fprintf(stderr, "Attempting APIs ");
+        fprint_api_mask(stderr, config_attribs[1]);
+        fprintf(stderr, "...\n");
+
+        if (!eglChooseConfig(display, config_attribs, NULL, 0, &num_configs))
+            continue;
+
+        if (num_configs <= 0)
+            continue;
+
+        if (!eglChooseConfig(display, config_attribs, &out, 1, &num_configs) ||
+            num_configs <= 0) {
+            out = NULL;
+            continue;
+        }
+        fprintf(stderr, "Picked APIs ");
+        fprint_api_mask(stderr, config_attribs[1]);
+        fprintf(stderr, "\n");
+
+        break;
+    }
+
+    return out;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -598,16 +685,9 @@ main(int argc, char **argv)
         }
     }
 
-    static const EGLint config_attribs[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
-        EGL_NONE
-    };
-    EGLConfig cfg;
-    EGLint count;
-
-    if (!eglChooseConfig(egl_dpy, config_attribs, &cfg, 1, &count) ||
-        count == 0) {
-        fprintf(stderr, "ERROR: eglChooseConfig() failed\n");
+    EGLConfig cfg = find_config(egl_dpy);
+    if (!cfg) {
+        fprintf(stderr, "ERROR: No suitable EGL config found\n");
         ret = -1;
         goto egl_terminate;
     }
@@ -687,26 +767,22 @@ main(int argc, char **argv)
     }
 
     EGLContext compat_ctx = create_context(egl_dpy, cfg, TYPE_COMPAT);
-    if (compat_ctx == EGL_NO_CONTEXT) {
-        fprintf(stderr, "ERROR: eglCreateContext() failed\n");
-        ret = -1;
-        goto egl_terminate;
-    }
-
-    if (!eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, compat_ctx)) {
-        fprintf(stderr, "ERROR: eglMakeCurrent() failed\n");
-        ret = -1;
-        goto egl_terminate;
-    } else {
-        compat.extension_string = (char *)glGetString(GL_EXTENSIONS);
-        compat.extension_string_len = strlen(compat.extension_string);
-
-        compat.max_glsl_version = epoxy_glsl_version();
-
-        if (!epoxy_has_gl_extension("GL_KHR_debug")) {
-            fprintf(stderr, "ERROR: Missing GL_KHR_debug\n");
+    if (compat_ctx != EGL_NO_CONTEXT) {
+        if (!eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, compat_ctx)) {
+            fprintf(stderr, "ERROR: eglMakeCurrent() failed\n");
             ret = -1;
             goto egl_terminate;
+        } else {
+            compat.extension_string = (char *)glGetString(GL_EXTENSIONS);
+            compat.extension_string_len = strlen(compat.extension_string);
+
+            compat.max_glsl_version = epoxy_glsl_version();
+
+            if (!epoxy_has_gl_extension("GL_KHR_debug")) {
+                fprintf(stderr, "ERROR: Missing GL_KHR_debug\n");
+                ret = -1;
+                goto egl_terminate;
+            }
         }
     }
 
@@ -724,6 +800,7 @@ main(int argc, char **argv)
 
     #pragma omp parallel if(max_threads > 1 && shader_test_length > max_threads)
     {
+        enum shader_type current_type = TYPE_NONE;
         const char *current_shader_name;
         unsigned shaders_compiled = 0;
         unsigned ctx_switches = 0;
@@ -759,25 +836,18 @@ main(int argc, char **argv)
         }
 
         EGLContext compat_ctx = create_context(egl_dpy, cfg, TYPE_COMPAT);
-        if (compat_ctx == EGL_NO_CONTEXT) {
-            fprintf(stderr, "ERROR: eglCreateContext() failed\n");
-            exit(-1);
-        }
+        if (compat_ctx != EGL_NO_CONTEXT &&
+            eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, compat_ctx)) {
 
-        enum shader_type current_type = TYPE_NONE;
-        if (!eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE,
-                            compat_ctx)) {
-            fprintf(stderr, "ERROR: eglMakeCurrent() failed\n");
+            glEnable(GL_DEBUG_OUTPUT);
+            glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
+            glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE,
+                                0, NULL, GL_FALSE);
+            glDebugMessageControl(GL_DEBUG_SOURCE_SHADER_COMPILER,
+                                GL_DEBUG_TYPE_OTHER,
+                                GL_DEBUG_SEVERITY_NOTIFICATION, 0, NULL, GL_TRUE);
+            glDebugMessageCallback(callback, &current_shader_name);
         }
-
-        glEnable(GL_DEBUG_OUTPUT);
-        glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
-        glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE,
-                              0, NULL, GL_FALSE);
-        glDebugMessageControl(GL_DEBUG_SOURCE_SHADER_COMPILER,
-                              GL_DEBUG_TYPE_OTHER,
-                              GL_DEBUG_SEVERITY_NOTIFICATION, 0, NULL, GL_TRUE);
-        glDebugMessageCallback(callback, &current_shader_name);
 
         #pragma omp for schedule(dynamic)
         for (unsigned int i = 0; i < shader_test_length; i++) {
@@ -832,9 +902,26 @@ retry:
                     ctx = core_ctx;
                     break;
                 default:
-                    eglBindAPI(EGL_OPENGL_API);
-                    ctx = compat_ctx;
+                    if (compat_ctx != EGL_NO_CONTEXT) {
+                        ctx = compat_ctx;
+                        eglBindAPI(EGL_OPENGL_API);
+                    } else if (core_ctx != EGL_NO_CONTEXT) {
+                        ctx = core_ctx;
+                        eglBindAPI(EGL_OPENGL_API);
+                    } else if (es_ctx != EGL_NO_CONTEXT) {
+                        eglBindAPI(EGL_OPENGL_ES_API);
+                        ctx = es_ctx;
+                    } else {
+                        ctx = EGL_NO_CONTEXT;
+                    }
+
                     break;
+                }
+
+                if (ctx == EGL_NO_CONTEXT) {
+                    fprintf(stderr, "Skipping shader of type %s as there is no "
+                            "suitable context for it\n", shader_type_str(type));
+                    continue;
                 }
 
                 if (!eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE,
