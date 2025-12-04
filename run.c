@@ -840,11 +840,10 @@ retry:
                         glGetShaderiv(s, GL_COMPILE_STATUS, &param);
                     if (unlikely(!param)) {
                         GLchar log[4096];
-                        GLsizei length;
                         if (gl_version < 20)
-                            glGetInfoLogARB(s, 4096, &length, log);
+                            glGetInfoLogARB(s, 4096, NULL, log);
                         else
-                            glGetShaderInfoLog(s, 4096, &length, log);
+                            glGetShaderInfoLog(s, 4096, NULL, log);
 
                         if (!retry_ES) {
                             if (type == TYPE_CORE || type == TYPE_COMPAT) {
@@ -880,11 +879,10 @@ retry:
                     glGetProgramiv(prog, GL_LINK_STATUS, &param);
                 if (unlikely(!param)) {
                     GLchar log[4096];
-                    GLsizei length;
                     if (gl_version < 20)
-                        glGetInfoLogARB(prog, 4096, &length, log);
+                        glGetInfoLogARB(prog, 4096, NULL, log);
                     else
-                        glGetProgramInfoLog(prog, sizeof(log), &length, log);
+                        glGetProgramInfoLog(prog, sizeof(log), NULL, log);
 
                     fprintf(stderr, "ERROR: failed to link %s:\n%s\n",
                             current_shader_name, log);
