@@ -305,7 +305,7 @@ get_shaders(const struct context_info *core, const struct context_info *compat,
 
     shader[i - 1].length = end_text - shader[i - 1].text;
 
- out:
+out:
     *num_shaders = i;
     return shader;
 }
@@ -586,9 +586,9 @@ main(int argc, char **argv)
         es.extension_string_len = strlen(es.extension_string);
 
         es.max_glsl_version = epoxy_glsl_version();
-	/* Bug in libepoxy: https://github.com/anholt/libepoxy/pull/223 */
-	if (es.max_glsl_version == 10)
-	  es.max_glsl_version = 100;
+        /* Bug in libepoxy: https://github.com/anholt/libepoxy/pull/223 */
+        if (es.max_glsl_version == 10)
+            es.max_glsl_version = 100;
 
         if (!epoxy_has_gl_extension("GL_KHR_debug")) {
             fprintf(stderr, "ERROR: Missing GL_KHR_debug\n");
@@ -986,11 +986,11 @@ retry:
     free(core.extension_string);
     current_shader_names = NULL;
 
- egl_terminate:
+egl_terminate:
     eglTerminate(egl_dpy);
- destroy_gbm_device:
+destroy_gbm_device:
     gbm_device_destroy(gbm);
- close_fd:
+close_fd:
     close(fd);
 
     return ret;
