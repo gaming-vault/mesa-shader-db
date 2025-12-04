@@ -711,15 +711,14 @@ main(int argc, char **argv)
             ret = -1;
             goto egl_terminate;
         }
+
+        fprintf(stderr, "ES Context GL_VERSION: %s\n",
+                glGetString(GL_VERSION));
+        fprintf(stderr, "ES Context GL_RENDERER: %s\n",
+                glGetString(GL_RENDERER));
     }
 
-    char *version = (char *)glGetString(GL_VERSION);
-    fprintf(stderr, "GL_VERSION: %s\n", version);
-    char *renderer = (char *)glGetString(GL_RENDERER);
-    fprintf(stderr, "GL_RENDERER: %s\n", renderer);
-
     EGLContext core_ctx = create_context(egl_dpy, cfg, TYPE_CORE);
-
     if (core_ctx != EGL_NO_CONTEXT &&
         eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, core_ctx)) {
         int num_extensions;
@@ -764,6 +763,11 @@ main(int argc, char **argv)
             ret = -1;
             goto egl_terminate;
         }
+
+        fprintf(stderr, "Core Context GL_VERSION: %s\n",
+                glGetString(GL_VERSION));
+        fprintf(stderr, "Core Context GL_RENDERER: %s\n",
+                glGetString(GL_RENDERER));
     }
 
     EGLContext compat_ctx = create_context(egl_dpy, cfg, TYPE_COMPAT);
@@ -783,6 +787,11 @@ main(int argc, char **argv)
                 ret = -1;
                 goto egl_terminate;
             }
+
+            fprintf(stderr, "Compatibility Context GL_VERSION: %s\n",
+                    glGetString(GL_VERSION));
+            fprintf(stderr, "Compatibility Context GL_RENDERER: %s\n",
+                    glGetString(GL_RENDERER));
         }
     }
 
