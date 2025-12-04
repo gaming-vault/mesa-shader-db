@@ -405,6 +405,28 @@ static void addenv(const char *name, const char *value)
     }
 }
 
+static bool
+context_is_type(EGLDisplay egl_dpy, EGLContext ctx, enum shader_type type)
+{
+    EGLint ret;
+
+    if (ctx == EGL_NO_CONTEXT)
+        return false;
+
+    if (!eglQueryContext(egl_dpy, ctx, EGL_CONTEXT_CLIENT_TYPE, &ret))
+        return false;
+
+    switch (type) {
+    case TYPE_CORE:
+    case TYPE_COMPAT:
+        return ret == EGL_OPENGL_API;
+    case TYPE_ES:
+        return ret == EGL_OPENGL_ES_API;
+    default:
+        return false;
+    }
+}
+
 static EGLContext
 create_context(EGLDisplay egl_dpy, EGLConfig cfg, enum shader_type type)
 {
@@ -419,32 +441,43 @@ create_context(EGLDisplay egl_dpy, EGLConfig cfg, enum shader_type type)
         EGL_CONTEXT_CLIENT_VERSION, 2,
         EGL_NONE
     };
+    EGLContext ctx;
+
     switch (type) {
     case TYPE_CORE: {
         eglBindAPI(EGL_OPENGL_API);
-        EGLContext core_ctx =
+        EGLContext ctx =
                 eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, attribs);
 
-        if (core_ctx == EGL_NO_CONTEXT) {
+        if (!context_is_type(egl_dpy, ctx, TYPE_CORE)) {
             static const EGLint attribs_31[] = {
                 EGL_CONTEXT_MAJOR_VERSION_KHR, 3,
                 EGL_CONTEXT_MINOR_VERSION_KHR, 1,
                 EGL_NONE
             };
-            core_ctx = eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, attribs_31);
+            ctx = eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, attribs_31);
+            if (!context_is_type(egl_dpy, ctx, TYPE_CORE))
+                ctx = EGL_NO_CONTEXT;
         }
 
-        return core_ctx;
+        return ctx;
     }
     case TYPE_COMPAT:
         eglBindAPI(EGL_OPENGL_API);
-        return eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, &attribs[6]);
+        ctx = eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, &attribs[6]);
+        break;
     case TYPE_ES:
         eglBindAPI(EGL_OPENGL_ES_API);
-        return eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, es_attribs);
+        ctx = eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, es_attribs);
+        break;
     default:
-        return NULL;
+        return EGL_NO_CONTEXT;
     }
+
+    if (context_is_type(egl_dpy, ctx, type))
+        return ctx;
+
+    return EGL_NO_CONTEXT;
 }
 
 int
