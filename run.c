@@ -358,7 +358,7 @@ gather_shader_test(const char *fpath, const struct stat *sb, int typeflag)
 }
 
 const char **current_shader_names;
-int max_threads;
+unsigned int max_threads;
 
 #define sigputs(str) write(STDERR_FILENO, str, strlen(str))
 
@@ -369,7 +369,7 @@ abort_handler(int signo)
 {
     if (current_shader_names) {
         sigputs("\n => CRASHED <= while processing these shaders:\n\n");
-        for (int i = 0; i < max_threads; i++) {
+        for (unsigned int i = 0; i < max_threads; i++) {
             if (current_shader_names[i]) {
                 sigputs("    ");
                 sigputs(current_shader_names[i]);
@@ -557,7 +557,7 @@ main(int argc, char **argv)
             "EGL_KHR_create_context",
             "EGL_KHR_surfaceless_context"
     };
-    for (int i = 0; i < ARRAY_SIZE(egl_extension); i++) {
+    for (unsigned long i = 0; i < ARRAY_SIZE(egl_extension); i++) {
         if (!epoxy_has_egl_extension(egl_dpy, egl_extension[i])) {
             fprintf(stderr, "ERROR: Missing %s\n", egl_extension[i]);
             ret = -1;
@@ -621,7 +621,7 @@ main(int argc, char **argv)
                                      extension_string_size;
 
         for (int i = 0; i < num_extensions; i++) {
-            const char *ext = glGetStringi(GL_EXTENSIONS, i);
+            const char *ext = (const char *)glGetStringi(GL_EXTENSIONS, i);
             size_t len = strlen(ext);
 
             if (unlikely(gl_extension_string + len + 1 >= end_extension_string)) {
@@ -747,7 +747,7 @@ main(int argc, char **argv)
         glDebugMessageCallback(callback, &current_shader_name);
 
         #pragma omp for schedule(dynamic)
-        for (int i = 0; i < shader_test_length; i++) {
+        for (unsigned int i = 0; i < shader_test_length; i++) {
             bool retry_ES = false;
             current_shader_name = shader_test[i].filename;
             current_shader_names[omp_get_thread_num()] = current_shader_name;
