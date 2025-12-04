@@ -334,6 +334,9 @@ gather_shader_test(const char *fpath, const struct stat *sb, int typeflag)
 {
     static const char *ext = ".shader_test";
 
+    if (typeflag != FTW_F)
+        return 0;
+
     if (strlen(fpath) >= strlen(ext) &&
         memcmp(fpath + strlen(fpath) - strlen(ext), ext, strlen(ext)) == 0) {
         if (unlikely(!S_ISREG(sb->st_mode))) {
