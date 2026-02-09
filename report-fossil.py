@@ -139,11 +139,11 @@ statistics: typing.List[Statistic] = [
 
     # Anv statistics
     Statistic(internal_name='subgroup_size', csv_names=['Subgroup size'], display_name='Subgroup size', more_is_better=True, change_discard_others=True),
-    Statistic(internal_name='send_count', csv_names=['SEND Count'], display_name='Send messages'),
-    Statistic(internal_name='loop_count', csv_names=['Loop Count'], display_name='Loop count'),
-    Statistic(internal_name='cycle_count', csv_names=['Cycle Count'], display_name='Cycle count'),
-    Statistic(internal_name='spill_count', csv_names=['Spill Count'], display_name='Spill count'),
-    Statistic(internal_name='fill_count', csv_names=['Fill Count'], display_name='Fill count'),
+    Statistic(internal_name='send_count', csv_names=['SEND Count', 'SENDs'], display_name='Send messages'),
+    Statistic(internal_name='loop_count', csv_names=['Loop Count', 'Loops'], display_name='Loop count'),
+    Statistic(internal_name='cycle_count', csv_names=['Cycle Count', 'Cycles'], display_name='Cycle count'),
+    Statistic(internal_name='spill_count', csv_names=['Spill Count', 'Spills'], display_name='Spill count'),
+    Statistic(internal_name='fill_count', csv_names=['Fill Count', 'Fills'], display_name='Fill count'),
     Statistic(internal_name='scratch_size', csv_names=['Scratch Memory Size'], display_name='Scratch Memory Size'),
     Statistic(internal_name='max_live_registers', csv_names=['Max live registers'], display_name='Max live registers'),
     Statistic(internal_name='max_dispatch_width', csv_names=['Max dispatch width'], display_name='Max dispatch width', more_is_better=True),
@@ -721,6 +721,8 @@ def main():
                 if 'VGPRs' in row:
                     drivers.add('radv')
                 elif 'SEND Count' in row:
+                    drivers.add('anv')
+                elif 'SENDs' in row:
                     drivers.add('anv')
                 elif 'STP Count' in row:
                     drivers.add('turnip')
