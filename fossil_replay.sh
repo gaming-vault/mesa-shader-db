@@ -28,13 +28,10 @@ rm -f "$2" /tmp/fossil_replay.txt
 fossils_dir=$1
 databases=`find -L "$fossils_dir" -type f -name "*.foz" | sort -`
 
-for db in $databases; do
-    if [ ! $printed_name ]; then
-        # Print the device name
-        fossilize-replay ${@:3} "$db" --graphics-pipeline-range 0 0 --compute-pipeline-range 0 0 2>&1 | grep "Chose GPU:" -A1
-        printed_name=1
-    fi
+first_db=`head -n 1 <<< $databases`
+fossilize-replay ${@:3} "$first_db" --graphics-pipeline-range 0 0 --compute-pipeline-range 0 0 --raytracing-pipeline-range 0 0 2>&1 | grep "Chose GPU:" -A1
 
+for db in $databases; do
     # Append stdout/stderr to file to reduce spam
     echo -n "Replaying $db"
     echo "Replaying $db" >> "/tmp/fossil_replay.txt"
