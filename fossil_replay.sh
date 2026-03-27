@@ -22,11 +22,16 @@
 # Usage: fossil_replay.sh fossils/ output.csv <arguments to pass to fossilize-replay>
 # Runs each app in a separate fossilize-replay process as recommended and to
 # handle separate Vulkan version requirements.
+#
+# The FOSSIL_REPLAY_TIMEOUT environment variable controls the timeout passed to
+# Fossilize.
 IFS=$'\n'
 rm -f "$2" /tmp/fossil_replay.txt
 
 fossils_dir=$1
 databases=`find -L "$fossils_dir" -type f -name "*.foz" | sort -`
+
+: "${FOSSIL_REPLAY_TIMEOUT:=90}"
 
 first_db=`head -n 1 <<< $databases`
 fossilize-replay ${@:3} "$first_db" --graphics-pipeline-range 0 0 --compute-pipeline-range 0 0 --raytracing-pipeline-range 0 0 2>&1 | grep "Chose GPU:" -A1
@@ -38,7 +43,7 @@ for db in $databases; do
     rm -f "$2".tmp
 
     start_time_ns=$(date +%s%N)
-    fossilize-replay --enable-pipeline-stats "$2".tmp ${@:3} "$db" 1>&2 2>> "/tmp/fossil_replay.txt"
+    fossilize-replay --timeout-seconds $FOSSIL_REPLAY_TIMEOUT --enable-pipeline-stats "$2".tmp ${@:3} "$db" 1>&2 2>> "/tmp/fossil_replay.txt"
     end_time_ns=$(date +%s%N)
 
     # Check for failures
