@@ -24,7 +24,11 @@
 # handle separate Vulkan version requirements.
 IFS=$'\n'
 rm -f "$2" /tmp/fossil_replay.txt
-for db in `find -L "$1" -type f -name "*.foz"`; do
+
+fossils_dir=$1
+databases=`find -L "$fossils_dir" -type f -name "*.foz" | sort -`
+
+for db in $databases; do
     if [ ! $printed_name ]; then
         # Print the device name
         fossilize-replay ${@:3} "$db" --graphics-pipeline-range 0 0 --compute-pipeline-range 0 0 2>&1 | grep "Chose GPU:" -A1
