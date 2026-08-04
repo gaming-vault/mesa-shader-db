@@ -154,6 +154,7 @@ statistics: typing.List[Statistic] = [
     # NAK statistics
     Statistic(internal_name='num_gpr', csv_names=['Number of GPRs'], display_name='Number of GPRs'),
     Statistic(internal_name='slm_size', csv_names=['SLM size'], display_name='SLM Size'),
+    Statistic(internal_name='shared_size', csv_names=['Shared size'], display_name='Shared Size'),
     Statistic(internal_name='static_cycle_count', csv_names=['Static cycle count'], display_name='Static cycle count'),
     Statistic(internal_name='spills_to_mem', csv_names=['Spills to memory'], display_name='Spills to memory'),
     Statistic(internal_name='fills_from_mem', csv_names=['Fills from memory'], display_name='Fills from memory'),
