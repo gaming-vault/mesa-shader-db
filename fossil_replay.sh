@@ -26,31 +26,42 @@
 # The FOSSIL_REPLAY_TIMEOUT environment variable controls the timeout passed to
 # Fossilize.
 IFS=$'\n'
-rm -f "$2" /tmp/fossil_replay.txt
 
 fossils_dir=$1
 databases=`find -L "$fossils_dir" -type f -name "*.foz" | sort -`
+
+tmpdir=`mktemp -d --tmpdir fossil_replay.XXXX`
+fail=0
+cleanup() {
+    if [ $fail == "0" ]; then
+        rm -rf "$tmpdir"
+    fi
+}
+trap cleanup EXIT
 
 : "${FOSSIL_REPLAY_TIMEOUT:=90}"
 
 first_db=`head -n 1 <<< $databases`
 fossilize-replay ${@:3} "$first_db" --graphics-pipeline-range 0 0 --compute-pipeline-range 0 0 --raytracing-pipeline-range 0 0 2>&1 | grep "Chose GPU:" -A1
 
+rm -f "$2" "$tmpdir/fossil_replay.txt"
+
 for db in $databases; do
     # Append stdout/stderr to file to reduce spam
     echo -n "Replaying $db"
-    echo "Replaying $db" >> "/tmp/fossil_replay.txt"
+    echo "Replaying $db" >> "$tmpdir/fossil_replay.txt"
     rm -f "$2".tmp
 
     start_time_ns=$(date +%s%N)
-    fossilize-replay --timeout-seconds $FOSSIL_REPLAY_TIMEOUT --enable-pipeline-stats "$2".tmp ${@:3} "$db" 1>&2 2>> "/tmp/fossil_replay.txt"
+    fossilize-replay --timeout-seconds $FOSSIL_REPLAY_TIMEOUT --enable-pipeline-stats "$2".tmp ${@:3} "$db" 1>&2 2>> "$tmpdir/fossil_replay.txt"
     end_time_ns=$(date +%s%N)
 
     # Check for failures
     if [ ! -e "$2".tmp ]; then
         rm -f "$2".tmp.__tmp.foz
         echo " failed"
-        grep "pipeline crashed or hung" /tmp/fossil_replay.txt
+        grep "pipeline crashed or hung" "$tmpdir/fossil_replay.txt"
+        fail=1
         exit 1
     else
         duration_ns=$(($end_time_ns-$start_time_ns))
