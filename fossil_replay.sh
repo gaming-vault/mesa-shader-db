@@ -68,7 +68,14 @@ if [ $FOSSIL_REPLAY_PARALLEL != "0" ]; then
     cmd="echo Replaying {} | tee \"$tmpdir/{#}.\"{/.}\".txt\" &&
 unset XDG_CACHE_HOME &&
 fossilize-replay --timeout-seconds $FOSSIL_REPLAY_TIMEOUT --enable-pipeline-stats \"$tmpdir/{#}.csv\" $args {} 1>&2 2>> \"$tmpdir/{#}.\"{/.}\".txt\" ||
-{ echo Replay of {} failed; grep \"pipeline crashed or hung\" \"$tmpdir/{#}.\"{/.}\".txt\"; exit 1; }"
+{
+    rm -f \"$tmpdir/{#}.csv\";
+    grep \"Selected GPU does not support desired Vulkan API version.\" \"$tmpdir/{#}.\"{/.}\".txt\" >/dev/null || {
+        echo Replay of {} failed;
+        grep \"pipeline crashed or hung\" \"$tmpdir/{#}.\"{/.}\".txt\";
+        exit 1;
+    }
+}"
 
     # Use grep to hide:
     # parallel: This job failed:
@@ -104,6 +111,10 @@ else
 
         # Check for failures
         if [ ! -e "$tmpdir/fossil_replay.csv" ]; then
+            if tail -n2 "$tmpdir/fossil_replay.txt" | grep "Selected GPU does not support desired Vulkan API version." >/dev/null; then
+                echo " skipped"
+                continue
+            fi
             rm -f "$tmpdir/fossil_replay.csv.__tmp.foz"
             echo " failed"
             grep "pipeline crashed or hung" "$tmpdir/fossil_replay.txt"
