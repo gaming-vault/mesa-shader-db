@@ -53,6 +53,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# This script is generally used for development builds of Mesa, so there's no point in a persistent
+# cache if we're not going to use it later.
+# We keep it even after the script finishes to help debug cache bugs, though.
+mkdir -p /tmp/foz_replay_cache/
+export MESA_SHADER_CACHE_DIR=/tmp/foz_replay_cache/
+
 : "${FOSSIL_REPLAY_TIMEOUT:=90}"
 
 if [ $FOSSIL_REPLAY_PARALLEL != "0" ]; then
