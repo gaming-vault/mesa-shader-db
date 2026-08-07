@@ -50,15 +50,15 @@ for db in $databases; do
     # Append stdout/stderr to file to reduce spam
     echo -n "Replaying $db"
     echo "Replaying $db" >> "$tmpdir/fossil_replay.txt"
-    rm -f "$2".tmp
+    rm -f "$tmpdir/fossil_replay.csv"
 
     start_time_ns=$(date +%s%N)
-    fossilize-replay --timeout-seconds $FOSSIL_REPLAY_TIMEOUT --enable-pipeline-stats "$2".tmp ${@:3} "$db" 1>&2 2>> "$tmpdir/fossil_replay.txt"
+    fossilize-replay --timeout-seconds $FOSSIL_REPLAY_TIMEOUT --enable-pipeline-stats "$tmpdir/fossil_replay.csv" ${@:3} "$db" 1>&2 2>> "$tmpdir/fossil_replay.txt"
     end_time_ns=$(date +%s%N)
 
     # Check for failures
-    if [ ! -e "$2".tmp ]; then
-        rm -f "$2".tmp.__tmp.foz
+    if [ ! -e "$tmpdir/fossil_replay.csv" ]; then
+        rm -f "$tmpdir/fossil_replay.csv.__tmp.foz"
         echo " failed"
         grep "pipeline crashed or hung" "$tmpdir/fossil_replay.txt"
         fail=1
@@ -71,6 +71,6 @@ for db in $databases; do
     fi
 
     # Append to result CSV
-    cat "$2".tmp >> "$2"
+    cat "$tmpdir/fossil_replay.csv" >> "$2"
 done
-rm -f "$2".tmp
+rm -f "$tmpdir/fossil_replay.csv"
