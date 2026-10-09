@@ -171,6 +171,7 @@ statistics: typing.List[Statistic] = [
     Statistic(internal_name='varying', csv_names=['Varying'], display_name='Estimated normalized Varying cycles', is_float=True),
     Statistic(internal_name='texture', csv_names=['Texture'], display_name='Estimated normalized Texture cycles', is_float=True),
     Statistic(internal_name='load_store', csv_names=['Load/store'], display_name='Estimated normalized Load/Store cycles', is_float=True),
+    Statistic(internal_name='alu', csv_names=['ALU'], display_name='Estimated normalized ALU cycles', is_float=True),
     Statistic(internal_name='threads', csv_names=['Threads'], display_name='Maximum number of threads', more_is_better=True),
     Statistic(internal_name='loops', csv_names=['Loops'], display_name='Number of hardware loops'),
     Statistic(internal_name='spills', csv_names=['Spills'], display_name='Number of spill instructions'),
@@ -232,6 +233,7 @@ executables = {
 
     # panvk executable names
     'varying': 'varying',
+    'vertex varying': 'vs_varying',
 }
 
 
@@ -275,7 +277,10 @@ class ResultFactory:
                 src += f'        assert(v in (\'true\', \'false\'))\n'
                 src += f'        result.{stat.internal_name} = 1 if v == \'true\' else 0\n'
             else:
-                src += f'    if v: result.{stat.internal_name} = int(v)\n'
+                # Some drivers report integer statistics as floats (e.g. panvk)
+                src += f'    if v:\n'
+                src += f'        try: result.{stat.internal_name} = int(v)\n'
+                src += f'        except ValueError: result.{stat.internal_name} = float(v)\n'
         src += '    return result\n'
 
         g: typing.Dict[str, typing.Any] = {'Result': Result}
